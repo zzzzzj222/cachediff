@@ -1,0 +1,244 @@
+---
+name: "CacheDiff"
+description: "本地日志对比工具的图表、筛选器和调用记录样式"
+colors:
+  accent: "#087667"
+  accent-hover: "#075e54"
+  accent-active: "#094d47"
+  pale: "#e6f5f0"
+  baseline: "#8695aa"
+  warn: "#ac4918"
+  rise: "#fff0e5"
+  ink: "#172a38"
+  muted: "#566878"
+  line: "#dce4e8"
+  row: "#e9eef1"
+  btn: "#cfdade"
+  paper: "#fff"
+  bg: "#f4f7f8"
+  soft: "#f7fafb"
+typography:
+  metric:
+    fontFamily: "-apple-system, BlinkMacSystemFont, \"Segoe UI\", \"PingFang SC\", \"Microsoft YaHei\", sans-serif"
+    fontSize: "30px"
+    fontWeight: 650
+    lineHeight: 1.4
+    letterSpacing: "-0.025em"
+  delta:
+    fontFamily: "-apple-system, BlinkMacSystemFont, \"Segoe UI\", \"PingFang SC\", \"Microsoft YaHei\", sans-serif"
+    fontSize: "26px"
+    fontWeight: 650
+    lineHeight: 1.4
+    letterSpacing: "-0.025em"
+  headline:
+    fontFamily: "-apple-system, BlinkMacSystemFont, \"Segoe UI\", \"PingFang SC\", \"Microsoft YaHei\", sans-serif"
+    fontSize: "27px"
+    fontWeight: 670
+    lineHeight: 1.35
+    letterSpacing: "-0.02em"
+  title:
+    fontFamily: "-apple-system, BlinkMacSystemFont, \"Segoe UI\", \"PingFang SC\", \"Microsoft YaHei\", sans-serif"
+    fontSize: "16px"
+    fontWeight: 630
+    lineHeight: 1.45
+  body:
+    fontFamily: "-apple-system, BlinkMacSystemFont, \"Segoe UI\", \"PingFang SC\", \"Microsoft YaHei\", sans-serif"
+    fontSize: "15px"
+    fontWeight: 400
+    lineHeight: 1.5
+  action:
+    fontFamily: "-apple-system, BlinkMacSystemFont, \"Segoe UI\", \"PingFang SC\", \"Microsoft YaHei\", sans-serif"
+    fontSize: "14px"
+    fontWeight: 600
+    lineHeight: 1.5
+  label:
+    fontFamily: "-apple-system, BlinkMacSystemFont, \"Segoe UI\", \"PingFang SC\", \"Microsoft YaHei\", sans-serif"
+    fontSize: "14px"
+    fontWeight: 500
+    lineHeight: 1.5
+  group:
+    fontFamily: "-apple-system, BlinkMacSystemFont, \"Segoe UI\", \"PingFang SC\", \"Microsoft YaHei\", sans-serif"
+    fontSize: "13.5px"
+    fontWeight: 560
+    lineHeight: 1.4
+  record:
+    fontFamily: "-apple-system, BlinkMacSystemFont, \"Segoe UI\", \"PingFang SC\", \"Microsoft YaHei\", sans-serif"
+    fontSize: "13px"
+    fontWeight: 400
+    lineHeight: 1.5
+  change:
+    fontFamily: "-apple-system, BlinkMacSystemFont, \"Segoe UI\", \"PingFang SC\", \"Microsoft YaHei\", sans-serif"
+    fontSize: "13px"
+    fontWeight: 600
+    lineHeight: 1.4
+  caption:
+    fontFamily: "-apple-system, BlinkMacSystemFont, \"Segoe UI\", \"PingFang SC\", \"Microsoft YaHei\", sans-serif"
+    fontSize: "12px"
+    fontWeight: 400
+    lineHeight: 1.5
+rounded:
+  tag: "6px"
+  select: "7px"
+  control: "8px"
+  floating: "9px"
+  panel: "14px"
+  dialog: "15px"
+spacing:
+  tight: "6px"
+  icon: "8px"
+  action: "10px"
+  group: "12px"
+  gutter: "16px"
+  narrow: "18px"
+  panel: "24px"
+  plot: "28px"
+components:
+  button-primary:
+    backgroundColor: "{colors.accent}"
+    textColor: "{colors.paper}"
+    typography: "{typography.action}"
+    rounded: "{rounded.control}"
+    padding: "0 15px"
+  button-primary-hover:
+    backgroundColor: "{colors.accent-hover}"
+  button-primary-active:
+    backgroundColor: "{colors.accent-active}"
+  button-secondary:
+    backgroundColor: "{colors.paper}"
+    textColor: "{colors.ink}"
+    typography: "{typography.label}"
+    rounded: "{rounded.control}"
+    padding: "0 15px"
+  button-secondary-hover:
+    backgroundColor: "{colors.soft}"
+  button-plain:
+    textColor: "{colors.ink}"
+    padding: "0"
+    rounded: "{rounded.control}"
+  button-plain-hover:
+    textColor: "{colors.accent}"
+  group-select:
+    backgroundColor: "{colors.paper}"
+    textColor: "{colors.ink}"
+    typography: "{typography.group}"
+    rounded: "{rounded.select}"
+    padding: "0 32px 0 34px"
+  record-tabs:
+    textColor: "{colors.muted}"
+    padding: "0"
+  record-tabs-active:
+    textColor: "{colors.accent}"
+  change-rise:
+    backgroundColor: "{colors.rise}"
+    textColor: "{colors.warn}"
+    rounded: "{rounded.tag}"
+    typography: "{typography.change}"
+    padding: "3px 7px"
+  comparison:
+    backgroundColor: "{colors.paper}"
+    textColor: "{colors.ink}"
+    rounded: "{rounded.panel}"
+  report-field:
+    backgroundColor: "{colors.soft}"
+    textColor: "{colors.ink}"
+    rounded: "{rounded.control}"
+    padding: "{spacing.group}"
+  source-button:
+    rounded: "{rounded.tag}"
+    padding: "0 7px 0 9px"
+---
+
+# Design System: CacheDiff
+
+## Overview
+
+**Creative North Star: "工程对比图"**
+
+在浅灰背景上，白色图表和记录表共用一套标注。读者可以从两组均值读到变化曲线，再沿着同一组标识找到具体调用。
+
+数字占据视觉中心。标题说明读数含义，单位紧跟数值，说明文字和细分隔线帮助读者逐行核对。
+
+**Key Characteristics:**
+
+- 蓝灰虚线标记 A 组，青色实线标记 B 组。
+- 数值采用等宽数字，表内数量右对齐。
+- 常驻面板以细线分区，浮层通过阴影与底图分离。
+
+## Colors
+
+### Primary
+
+石油青突出 B 组曲线、导入操作和当前选项。深青和墨青依次用于悬停与按下。薄荷底承载选中计数和下降幅度。
+
+### Secondary
+
+蓝灰虚线标记 A 组。曲线使用圆头笔画，基准线每段与间隙等长（各 5px），对比曲线下方的浅青填充向底边逐渐淡出。
+
+### Tertiary
+
+赭橙字配浅杏底，搭配向上箭头表示写入增长。有疑点的记录配独立图标和特征说明。
+
+### Neutral
+
+蓝黑墨色用于读数和正文，石板灰标注单位、时间和图说。白色面板落在冷灰底上。控件边线深于面板边线，行线最浅。
+
+**The Series Identity Rule.** 交换比较对象后，颜色和线型仍跟随 A、B 组别。每条线都有带字母和数值的图例。
+
+## Typography
+
+中文和拉丁文字沿用设备上的无衬线字体。正文优先使用平台字体，中文回退至苹方或微软雅黑。报告预览和代码片段使用等宽字体（ui-monospace, monospace）。
+
+均值数字在图中最醒目。差额数字保留正负号，两处单位均以较轻的文字跟在读数旁（14px，400）。页面标题和区块标题分两级，表格和图说更紧凑。手机上页面标题与总量差额缩到相同字号（23px）。
+
+**The Numeric Alignment Rule.** 保留等宽数字。数字列沿右边缘对齐，读数与单位共用基线。
+
+## Layout
+
+内容居中，宽度为视口的 91%，最大宽度为 1192px。比较图与拆解区按 1.95 比 1 分栏，右栏至少 350px。筛选区上下留 16px，左右留 24px。图表区上下留 24px，左右留 28px。
+
+- 宽度不超过 1130px 时，内容扩为 94%，图例移到均值下方，记录表收起模型列。
+- 宽度不超过 905px 时，拆解区固定为 310px，记录表收起间隔列。
+- 宽度不超过 760px 时，两侧各留 16px，图表和拆解区上下排列。记录每条排两行，第一行显示特征与写入量，第二行显示时间、角色与会话。
+- 宽度不超过 590px 时，导入和导出各占操作行的一半，记录筛选另起一行。日期比较在 460px 及以下换行，395px 及以下压缩图例间距，365px 及以下所有比较模式单独占一行。
+
+## Elevation & Depth
+
+常驻内容用单像素细线分区。浮动读数在深蓝底上显示白字，短阴影标明它覆盖的曲线。对话框使用更宽的阴影和半透明蓝黑遮罩，内部独立滚动。
+
+**The Overlay Rule.** 只给覆盖其他内容的图表提示和对话框投影。
+
+## Shapes
+
+面板和对话框的圆角比控件更宽。小标签轻微倒圆，导航选中状态用直线下划线。图标以圆端和圆角连接的线条绘制，常用尺寸为 17px，描边为 1.8 个 SVG 单位。
+
+## Components
+
+### 操作与选择器
+
+实色按钮导入日志，白底描边按钮导出报告。两者最小高度均为 39px。帮助和公式入口没有底色。成对的原生选择器在左侧保留组别字母，交换按钮放在中间。键盘焦点使用青色轮廓（3px，向外偏移 3px）。
+
+### 对比图
+
+图例保留两组的均值。指针移过曲线或键盘聚焦时显示区间、组别和读数。左右键选择分段，上下键选择组别，回车打开该段的峰值调用。无法计算的均值、占比和差额用长横线占位。
+
+### 调用记录
+
+分类按钮同时显示计数，选中项以青色、加粗字和下划线标识。桌面上表头高 40px，数据行高 51px。排序列通过箭头和表头状态说明方向。每条记录的特征名称是可聚焦的详情入口。
+
+### 浮层与反馈
+
+对话框从下方 6px 处淡入（180ms，ease-out）。按钮和选择器仅改变背景、文字和边线颜色（160ms）。用户偏好减少动态效果时，关闭动画与过渡。报告预览采用浅底等宽字，可沿纵向调整高度。
+
+## Do's and Don'ts
+
+### Do
+
+- **Do** 标出示例数据，保留真实日志与示例之间的区别。
+- **Do** 给图表提供数字对照和键盘入口。
+- **Do** 用文字说明筛选结果为空或样本不足的原因。
+
+### Don't
+
+- **Don't** 仅靠颜色区分两组数据或变化方向。
+- **Don't** 把无法计算的均值或缓存读取占比显示为零。
+- **Don't** 在静态面板周围加投影。

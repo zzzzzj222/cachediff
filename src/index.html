@@ -1,0 +1,89 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; worker-src blob:; img-src data:; connect-src 'none'; base-uri 'none'; form-action 'none'">
+<title>CacheDiff · Claude Code 缓存写入对比</title>
+<style>/*CSS*/</style>
+</head>
+<body>
+<header>
+  <div class="wrap headerbar">
+    <div class="brand">
+      <svg viewBox="0 0 36 36" width="34" height="34" aria-hidden="true"><rect width="36" height="36" rx="10" fill="#087667"/><path d="M7 21 13 15 18 20 28 10" fill="none" stroke="#fcfffe" stroke-width="3" stroke-linejoin="round" stroke-linecap="round"/><path d="m8 28 6-6 5 5 9-9" fill="none" stroke="#83e2c9" stroke-width="3" stroke-linejoin="round" stroke-linecap="round"/></svg>
+      CacheDiff
+    </div>
+    <span class="product">Claude Code</span>
+    <div class="tools">
+      <span class="privacy"><i data-i="shield"></i>仅在本机分析</span>
+      <button class="plain" id="guide"><i data-i="help"></i>使用说明</button>
+    </div>
+  </div>
+</header>
+<main class="wrap">
+  <div class="top">
+    <div class="title"><h1>缓存写入对比</h1><button id="dataInfo" title="查看数据来源和去重详情"></button></div>
+    <div class="actions">
+      <button id="export"><i data-i="download"></i>导出报告</button>
+      <button id="import" class="primary"><i data-i="upload"></i>导入日志</button>
+    </div>
+  </div>
+  <section class="analysis" aria-label="用量分析">
+    <div class="filters">
+      <div class="groups">
+        <label class="select mode"><select id="mode" aria-label="对比方式"></select></label>
+        <div class="pair">
+          <label class="select"><b>A</b><select id="a" aria-label="基准组 A"></select></label>
+          <button class="plain" id="swap" title="交换基准组和对比组" aria-label="交换两组"><i data-i="swap"></i></button>
+          <label class="select"><b>B</b><select id="b" aria-label="对比组 B"></select></label>
+        </div>
+      </div>
+      <div class="filtersRight">
+        <label class="select"><i data-i="folder"></i><select id="project" aria-label="项目"></select></label>
+        <label class="select"><i data-i="layers"></i><select id="model" aria-label="模型"></select></label>
+      </div>
+    </div>
+    <div id="notice" role="status" hidden></div>
+    <div class="overview">
+      <section class="plot">
+        <div class="plotHeading"><h2>每次调用的平均写入量</h2><button class="plain info" id="method" aria-label="查看平均写入量的计算方式" title="如何计算"><i data-i="info"></i></button><span id="sampleMark">Sample data</span></div>
+        <div id="avgs"></div>
+        <div id="graph"></div>
+        <div class="caption" id="caption"></div>
+      </section>
+      <section class="breakdown">
+        <div class="plotHeading"><h2>写入量变化拆解</h2><button id="formula" class="plain info" aria-label="查看变化拆解公式" title="计算公式"><i data-i="info"></i></button></div>
+        <div id="decomp"></div>
+      </section>
+    </div>
+    <div id="insight" hidden></div>
+  </section>
+  <section class="ledger" aria-label="调用记录">
+    <div class="tablebar">
+      <div id="tabs" role="group" aria-label="记录类型">
+        <button data-tab="marked">大额写入 <span></span></button>
+        <button data-tab="all">全部调用 <span></span></button>
+      </div>
+      <div class="tableFilters">
+        <label class="select"><select id="side" aria-label="调用记录组别"><option value="B">B 对比组</option><option value="A">A 基准组</option></select></label>
+        <label class="select"><i data-i="filter"></i><select id="role" aria-label="调用角色"><option value="all">全部角色</option><option value="core">主会话</option><option value="sub">子代理</option></select></label>
+      </div>
+    </div>
+    <div id="records"></div>
+    <div class="pager" id="pager"></div>
+  </section>
+  <footer>Token 用量取自本地日志，无法据此推算订阅额度或实际账单。<button id="reset" class="plain" hidden>清除导入，恢复示例</button></footer>
+</main>
+<dialog id="panel" aria-labelledby="dialogTitle">
+  <div class="panelhead"><h2 id="dialogTitle"></h2><button class="plain" id="close" aria-label="关闭"><i data-i="close"></i></button></div>
+  <div id="panelbody"></div>
+</dialog>
+<input type="file" id="files" accept=".jsonl,.ndjson" multiple hidden>
+<input type="file" id="folder" webkitdirectory multiple hidden>
+<div id="toast" role="status" hidden></div>
+<script id="engine">/*ENGINE*/</script>
+<script>/*DEMO*/</script>
+<script>/*APP*/</script>
+</body>
+</html>
