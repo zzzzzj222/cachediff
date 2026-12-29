@@ -44,7 +44,8 @@ h1{font-size:27px;font-weight:670;letter-spacing:-.02em;line-height:1.35}
 #dataInfo .ic:last-child{width:12px}
 .actions{gap:10px}
 .analysis,.ledger{border:1px solid var(--line);background:var(--paper);border-radius:14px}
-.filters,.tablebar{justify-content:space-between;border-bottom:1px solid var(--line);padding:16px 24px;gap:12px;flex-wrap:wrap}
+.filters,.tablebar{justify-content:space-between;flex-wrap:wrap}
+.filters{border-bottom:1px solid var(--line);padding:16px 24px;gap:12px}
 .select{position:relative;min-width:0}
 .select::after{content:"";position:absolute;right:13px;top:calc(50% - 5px);width:6px;height:6px;border:solid currentColor;border-width:0 1.5px 1.5px 0;transform:rotate(45deg);pointer-events:none}
 select{appearance:none;font-size:13.5px;line-height:1.4;min-height:35px;max-width:100%;text-overflow:ellipsis;border:1px solid var(--btn);border-radius:7px;padding:0 32px 0 12px}
@@ -70,7 +71,7 @@ h2{font-size:16px;font-weight:630;line-height:1.45}
 .sr{position:absolute;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;white-space:nowrap;clip-path:inset(50%)}
 #sampleMark{margin-left:auto;color:var(--muted);font-size:12px}
 .plotHeading{gap:6px}.avgValue span{overflow-wrap:anywhere}
-.info{color:#758797;width:22px;min-height:22px!important}
+.info{color:var(--muted);width:24px;min-height:24px!important}
 .info .ic{width:15px;height:15px}
 #avgs{justify-content:space-between;margin:6px 0 12px;gap:7px;flex-wrap:wrap}
 .avgValue,.total{font-size:30px;font-weight:650;letter-spacing:-.025em;line-height:1.4}
@@ -79,15 +80,15 @@ h2{font-size:16px;font-weight:630;line-height:1.45}
 .change{color:#066857;background:var(--pale);font-size:13px;font-weight:600;border-radius:6px;letter-spacing:0;gap:1px;margin-left:6px;padding:3px 7px}
 .change .ic{width:14px;height:14px;stroke-width:2}
 .rise{background:#fff0e5;color:var(--warn)}
-.legend{gap:16px;color:var(--muted);align-self:center;font-size:12.5px}
+.legend{gap:16px;color:var(--muted);align-self:center;font-size:12.5px;flex-wrap:wrap}
 .legend span{gap:6px}
 .legend strong{color:var(--ink);font-weight:600;font-size:13px}
 .legend i{width:19px;border-top:2px dashed #8695aa;display:inline-block}
 .legend span+span i{border-top:3px solid var(--accent)}
 #graph{position:relative;height:206px;margin-left:-6px}
-#graph text{font-size:12px;fill:#637584}
+#graph text{font-size:12px;fill:var(--muted)}
 .grid{stroke:#dfe7eb;stroke-dasharray:4 4;stroke-width:1}
-#graph>svg{display:block}
+#graph>svg{display:block;max-width:100%}
 #graph .hit{background:transparent;border:0;position:absolute;inset:0;cursor:crosshair;width:100%;touch-action:pan-y}
 #tip{pointer-events:none;position:absolute;background:#183543;color:white;top:2px;padding:12px 15px;font-size:12px;min-width:205px;border-radius:9px;line-height:1.9;box-shadow:0 6px 18px #15394018}
 #tip b{float:right;margin-left:16px}
@@ -107,11 +108,30 @@ th{font-weight:500;color:var(--muted)}
 .metrics :is(td,th):not(:first-child){text-align:right}
 .metrics td:last-child{font-weight:600}
 .metrics td:first-child{color:var(--muted)}
+#match,#backSessions{font-size:13px;color:var(--accent);margin-left:auto;gap:3px}
+#match:hover,#backSessions:hover{text-decoration:underline;text-underline-offset:4px}
+#match .ic,#backSessions .ic{width:14px;height:14px}
+#match[aria-expanded=true] .ic{transform:rotate(90deg)}
+#matched{padding:20px 28px 22px;border-top:1px solid var(--line);font-size:13px}
+#matched h3{font-size:16px;font-weight:630}
+#matched p{color:var(--muted);line-height:1.7;margin-top:5px}
+#matched .adjusted{margin:10px 0 12px;font-size:14px;color:var(--ink)}
+.adjusted strong{margin-right:5px}
+.adjusted strong+strong{color:var(--accent)}
+.matchTable{margin:10px 0 12px;table-layout:fixed}
+.matchTable tr{border-bottom:1px solid var(--row)}
+.matchTable th,.matchTable td{padding:7px 12px 7px 0;text-align:right;overflow-wrap:anywhere}
+.matchTable tr>:first-child{width:40%;text-align:left}
+.matchTable th{background:var(--soft);font-size:12.5px}
+.matchTable td:last-child{font-weight:600}
+.matchTable small{display:block;font-size:12px;color:var(--muted)}
+.matchTable td:first-child strong,.matchTable small span{display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.matchTable td:first-child small{display:flex;gap:4px;white-space:nowrap}
 #insight{background:#eef8f5;color:#215c54;border-top:1px solid #d5eae4;display:flex;align-items:center;gap:10px;padding:9px 26px;border-radius:0 0 14px 14px;font-size:13px;line-height:1.65}
 #insight .plain{color:#06685b;font-size:13px;margin-left:auto;gap:4px}
 #insight .ic{color:var(--accent)}
 .ledger{margin-top:22px}
-.tablebar{padding:0 24px;gap:8px;border-bottom:0}.records thead{border-top:1px solid var(--line)}
+.tablebar{padding:0 24px;gap:8px}.records thead{border-top:1px solid var(--line)}
 #tabs{gap:24px}
 #tabs button{min-height:62px;position:relative;padding:0;font-size:15px;background:none;border:none;font-weight:550;border-radius:0;color:var(--muted)}
 #tabs button:hover{color:var(--accent)}
@@ -120,6 +140,8 @@ th{font-weight:500;color:var(--muted)}
 #tabs span{border-radius:5px;background:#eef2f4;padding:1px 7px;font-size:12px}
 #tabs [aria-pressed=true] span{background:var(--pale)}
 .tableFilters select{min-height:32px;font-size:13px}
+.compactSort,.narrowMeta{display:none}
+#sessionScope{display:flex;align-items:center;flex-wrap:wrap;gap:6px;padding:7px 24px;border-top:1px solid var(--line);color:#215c54;background:#eef8f5;font-size:13px}
 .records{font-size:13px}
 .records th,.records td{padding:0 10px;height:51px;white-space:nowrap}
 .records th{background:var(--soft);height:40px;font-size:12.5px}
@@ -132,6 +154,7 @@ th{font-weight:500;color:var(--muted)}
 .records tr+tr,.records tbody{border-top:1px solid var(--row)}
 .records tbody tr{cursor:pointer}
 .records tbody tr:hover{background:#f2faf8}
+.records tbody tr:has([aria-current=true]){background:var(--pale)}
 .records td:last-child .ic{vertical-align:middle;color:#667c89;width:15px}
 .records .number{font-weight:550}
 .records td:nth-last-child(2),.duration,.timing{color:var(--muted);font-weight:400}
@@ -139,6 +162,11 @@ th{font-weight:500;color:var(--muted)}
 .records button.pair .ic,.records button.burst .ic{color:#c56129}
 .records button.idle .ic{color:#9a6d0b}
 .records .link:is(.switch,.first,.normal) .ic{color:var(--muted)}
+.sessions :is(th,td):nth-child(n+3):not(:last-child){text-align:right}
+.sessions .link .ic{color:var(--accent)}
+.share{display:flex;align-items:center;justify-content:flex-end;gap:10px;color:var(--ink)}
+.share i{width:80px;height:6px;background:var(--row);border-radius:2px;overflow:hidden}
+.share b{display:block;height:100%;background:var(--accent)}
 .agent span{display:flex;align-items:center;gap:6px}
 .agent .ic{width:15px;height:15px;color:#506675}
 .agent small{color:var(--muted);font-size:12px}
@@ -146,6 +174,7 @@ th{font-weight:500;color:var(--muted)}
 .empty{padding:35px 25px;text-align:center;color:var(--muted)}
 .pager{gap:8px;min-height:56px;border-top:1px solid var(--row);font-size:13px;color:var(--muted);padding:8px 22px}
 .pager span{margin-right:auto}
+.pager small{font-size:12px}
 .pager button{min-height:30px;padding:0 7px;font-size:13px}
 footer{margin:18px 0 34px;color:var(--muted);font-size:12.5px;justify-content:space-between;gap:8px;flex-wrap:wrap}
 footer .plain,.empty .plain{color:var(--accent);font-size:13px}
@@ -187,7 +216,7 @@ progress{width:100%;accent-color:var(--accent)}
 #graph{height:194px}
 .impact{margin:18px 0 22px}
 .metrics td{padding:7px 0}
-.records :is(th,td):nth-child(4){display:none}
+.calls :is(th,td):nth-child(4){display:none}
 }
 @media(max-width:905px){
 .filters{padding:13px 18px}
@@ -199,8 +228,14 @@ progress{width:100%;accent-color:var(--accent)}
 #project,#model{min-width:118px}
 .overview{grid-template-columns:minmax(0,1fr) 310px}
 .impact div{gap:8px}
-.records :is(th,td):nth-child(5){display:none}
+.calls :is(th,td):nth-child(5){display:none}
+.sessions :is(td,th){padding-inline:6px}
+.sessions :is(td,th):first-child{padding-left:16px}
+.sessions :is(td,th):last-child{padding-right:14px;width:35px}
 .tablebar{padding:0 18px}
+#tabs{gap:15px}
+.share i{display:none}
+#matched{padding:18px 21px}
 }
 @media(max-width:760px){
 #insight{padding:12px 16px;display:grid;gap:6px 9px;grid-template-columns:17px 1fr;align-items:start}
@@ -226,42 +261,60 @@ h1{font-size:23px}
 #swap{width:26px}
 .filters{padding:14px;gap:10px}
 .overview{display:block}
-.plot,.breakdown{padding:18px}
+.plot,.breakdown,#matched{padding:18px}
 .breakdown{border-top:1px solid var(--line);border-left:0}
 #graph{height:168px}
 .ledger{margin-top:16px}
 .metrics td{padding:5px 0}
 .impact{margin:10px 0 18px}
 .total{font-size:23px}
-#tabs{gap:14px}
-#tabs button{font-size:14px;min-height:49px}
-.tablebar{padding:0 14px;gap:0}
-.tableFilters{gap:6px}
-.tableFilters select{font-size:12px}
+#tabs{gap:16px;max-width:100%;flex-wrap:wrap}
+#tabs button{font-size:14px;min-height:49px;gap:5px}
+#tabs span{padding:1px 5px}
+.tablebar{padding:0 14px 12px;gap:12px;flex-direction:column;align-items:flex-start}
+.tableFilters{gap:6px;width:100%}
+.tableFilters .select,.tableFilters select{flex:1}
+.tableFilters select{font-size:12px;padding-left:9px;padding-right:23px;width:100%;min-height:35px}
+.tableFilters .select:after{right:9px}
+.tableFilters .ic+select{padding-left:9px}
+.tableFilters .ic{display:none}
+.compactSort{display:flex}
+#sessionScope{padding:7px 14px}
+.pager{padding:8px 14px;flex-wrap:wrap}
+.pager small{order:1;flex-basis:100%}
+.matchTable tr>:first-child{width:33%}
+.matchTable td,.matchTable th{font-size:12px;padding-right:5px}
+.matchTable tr>:last-child{padding-right:0}
 .legend{gap:12px}
 .records thead{display:none}
 .records,.records tbody{display:block;border:0}.records tbody{border-top:1px solid var(--line)}
-.records tr{padding:13px 16px;display:grid;grid-template-columns:1fr auto 15px;gap:4px 10px;align-items:center}
+.records tr{padding:13px 16px;display:grid;grid-template-columns:minmax(0,1fr) auto 15px;gap:4px 10px;align-items:center}
 .records tr td{display:none}
 .records tr :is(td,td:first-child,td:last-child){padding:0;height:auto;width:auto}
 .records tr td:is(:first-child,:nth-child(2),:nth-child(3),:nth-child(6),:last-child){display:block}
 .records td:first-child{grid-area:1 / 1}
 .records td:nth-child(2){grid-area:2 / 1;font-size:12px}
 .records td:nth-child(3){grid-area:2 / 2;font-size:12px;color:var(--muted)}
+.records td.number{max-width:36vw;white-space:normal;overflow-wrap:anywhere;text-align:right}
 .agent span{justify-content:flex-end}
 .agent .ic{display:none}
 .records td:nth-child(6){grid-area:1 / 2}
 .records td:last-child{grid-area:1 / 3 / 3 / 4}
 button.link{min-height:24px}
-.records td:nth-child(6)::after{content:' 写入';font-size:12px;color:var(--muted)}
+.records td:nth-child(6)::after{content:'写入';font-size:12px;color:var(--muted);margin-left:3px;white-space:nowrap}
+.sessions .narrowMeta{display:inline}
+.sessions tr td:nth-child(4),.sessions tr td:nth-child(5),.calls[data-order-by=read] tr td:nth-child(7){display:block;font-size:12px;color:var(--muted);grid-area:3 / 2}
+.sessions tbody tr td:nth-child(4){grid-area:3 / 1;text-align:left}
+.sessions tr td:nth-child(4)::before{content:'大额 '}
+.sessions tr td:nth-child(4)::after{content:' 次'}
+.sessions tr td:nth-child(5)::before{content:'峰值 '}
+.calls[data-order-by=read] tr td:nth-child(7)::after{content:' 读取'}
+.sessions tr td:last-child{grid-row:1 / 4}
 .caption{font-size:12px}
 }
 @media(max-width:590px){
 .top .actions{width:100%}
 .top .actions button{flex:1}
-.tablebar{padding-bottom:12px;gap:12px;flex-direction:column;align-items:flex-start}
-.tableFilters{width:100%}
-.tableFilters .select,.tableFilters select{flex:1}
 .pair .select>b{left:6px;font-size:11px;width:15px}
 .pair .select>b+select{padding-left:24px}
 #panelbody,.panelhead{padding:16px}
@@ -280,15 +333,29 @@ button.link{min-height:24px}
 .legend span{gap:4px}
 .legend i{width:13px}
 #dataInfo{font-size:11.5px}
+#tabs{gap:10px}
+#tabs button{font-size:13px;gap:3px}
+#tabs span{font-size:11.5px;padding:1px 3px}
+.records tr{padding:12px;gap:4px 6px}
+.records .link{font-size:13px;white-space:normal;text-align:left;gap:4px}
+.records tr td:nth-child(2){white-space:normal}
+.tableFilters select,.tableFilters .ic+select{padding-left:6px;padding-right:18px}
+.tableFilters .select:after{right:7px}
+.plotHeading{gap:3px;flex-wrap:wrap}
 }
 @media(max-width:460px){
-.groups:has(#mode option[value=day]:checked){flex-wrap:wrap}
-.groups:has(#mode option[value=day]:checked) .pair{flex-basis:100%}
+.groups:has(#mode option:is([value=day],[value=week]):checked){flex-wrap:wrap}
+.groups:has(#mode option:is([value=day],[value=week]):checked) .pair{flex-basis:100%}
 }
 @media(max-width:365px){
 .groups{flex-wrap:wrap;gap:9px}
 .mode,.mode select{width:100%}
 .pair{flex-basis:100%}
+#tabs{width:100%;justify-content:space-between;gap:6px}
+#tabs button{flex-direction:column;gap:1px;min-height:58px}
+#tabs span{background:transparent;color:inherit;padding:0}
+.records tr td.number{max-width:41vw}
+.sessions .callCount{white-space:normal}
 }
 @media(prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
 </style>
@@ -333,16 +400,21 @@ button.link{min-height:24px}
     <div id="notice" role="status" hidden></div>
     <div class="overview">
       <section class="plot">
-        <div class="plotHeading"><h2>每次调用的平均写入量</h2><button class="plain info" id="method" aria-label="查看平均写入量的计算方式" title="如何计算"><i data-i="info"></i></button><span id="sampleMark">Sample data</span></div>
+        <div class="plotHeading"><h2>每次调用的平均写入量</h2><button class="plain info" id="method" aria-label="查看平均写入量的计算方式" title="如何计算"><i data-i="info"></i></button><span id="sampleMark">合成示例</span></div>
         <div id="avgs"></div>
         <div id="graph"></div>
         <div class="caption" id="caption"></div>
       </section>
       <section class="breakdown">
-        <div class="plotHeading"><h2>写入量变化拆解</h2><button id="formula" class="plain info" aria-label="查看变化拆解公式" title="计算公式"><i data-i="info"></i></button></div>
+        <div class="plotHeading">
+          <h2>写入量变化拆解</h2>
+          <button id="formula" class="plain info" aria-label="查看变化拆解公式" title="计算公式"><i data-i="info"></i></button>
+          <button id="match" class="plain" aria-expanded="false" aria-controls="matched">同类对比<i data-i="right"></i></button>
+        </div>
         <div id="decomp"></div>
       </section>
     </div>
+    <section id="matched" aria-label="按项目、模型与角色匹配" hidden></section>
     <div id="insight" hidden></div>
   </section>
   <section class="ledger" aria-label="调用记录">
@@ -350,12 +422,15 @@ button.link{min-height:24px}
       <div id="tabs" role="group" aria-label="记录类型">
         <button data-tab="marked">大额写入 <span></span></button>
         <button data-tab="all">全部调用 <span></span></button>
+        <button data-tab="sessions">会话排行 <span></span></button>
       </div>
       <div class="tableFilters">
         <label class="select"><select id="side" aria-label="调用记录组别"><option value="B">B 对比组</option><option value="A">A 基准组</option></select></label>
         <label class="select"><i data-i="filter"></i><select id="role" aria-label="调用角色"><option value="all">全部角色</option><option value="core">主会话</option><option value="sub">子代理</option></select></label>
+        <label class="select compactSort"><select id="compactSort" aria-label="明细排序"></select></label>
       </div>
     </div>
+    <div id="sessionScope" hidden></div>
     <div id="records"></div>
     <div class="pager" id="pager"></div>
   </section>
@@ -369,17 +444,26 @@ button.link{min-height:24px}
 <input type="file" id="folder" webkitdirectory multiple hidden>
 <div id="toast" role="status" hidden></div>
 <script id="engine">'use strict';
-// Keep this module free of DOM and network APIs. Also loaded in the file worker.
+// This module also runs inside a blob worker. It has no DOM or network dependencies.
 const CacheEngine = (() => {
   const fields = ['input','output','write','read','short','long'];
+  const earliest=Date.UTC(1000,0,2),latest=Date.UTC(9999,11,31);
   const str = v => typeof v === 'string' ? v.trim().slice(0,600) : '';
   const day = t => {
     const d = new Date(t);
     return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0');
   };
+  // Work with the local calendar label. Subtracting a fixed number of hours from
+  // a local timestamp could select the wrong date across a daylight saving change.
+  function week(localDay) {
+    const d=new Date(localDay+'T12:00:00Z');
+    d.setUTCDate(d.getUTCDate()-(d.getUTCDay()+6)%7);
+    return d.toISOString().slice(0,10);
+  }
   function reader(){
     const unique = new Map(), projects = new Map(), sessions = new Map();
-    const quality = {files:0, lines:0, ignored:0, bad:0, duplicates:0, missingID:0, conflict:0};
+    const quality = {files:0, lines:0, ignored:0, bad:0, duplicates:0, missingID:0, conflict:0,
+      missingWrite:0, incompleteInput:0};
     const index = (map,key) => {
       if (!map.has(key)) map.set(key, map.size + 1);
       return map.get(key);
@@ -392,91 +476,162 @@ const CacheEngine = (() => {
       const msg = o?.message, u = msg?.usage;
       // Some stripped Claude Code exports omit top-level type and role.
       // Do not infer an assistant if any explicit tag contradicts it.
+      const creation=u?.cache_creation;
+      const hasParts=creation?.ephemeral_5m_input_tokens!=null || creation?.ephemeral_1h_input_tokens!=null;
       const stripped = o?.type == null && (msg?.role === 'assistant' ||
         (msg?.role==null && str(msg?.id) && str(msg?.model) && u &&
-        (u.cache_creation_input_tokens!=null || u.cache_read_input_tokens!=null)));
+        (u.cache_creation_input_tokens!=null || u.cache_read_input_tokens!=null || hasParts)));
       if ((o?.type !== 'assistant' && !stripped) || (msg?.role!=null && msg.role!=='assistant') ||
           msg?.model === '<synthetic>' || !u) {quality.ignored++;return}
       if(o.cacheDiffSample===true)quality.sample=true;
       const time = Date.parse(str(o.timestamp));
-      const short = u.cache_creation?.ephemeral_5m_input_tokens ?? 0;
-      const long = u.cache_creation?.ephemeral_1h_input_tokens ?? 0;
+      const short = creation?.ephemeral_5m_input_tokens ?? 0;
+      const long = creation?.ephemeral_1h_input_tokens ?? 0;
       if (!Number.isSafeInteger(short) || !Number.isSafeInteger(long)) {quality.bad++;return}
-      const write = u.cache_creation_input_tokens ?? (short+long);
-      const input = u.input_tokens ?? 0, output = u.output_tokens ?? 0, read = u.cache_read_input_tokens ?? 0;
-      if (!Number.isFinite(time) || ![input,output,read,write,short,long].every(x=>Number.isSafeInteger(x)&&x>=0&&x<1e10)
+      const write = u.cache_creation_input_tokens ?? (hasParts ? short+long : null);
+      const input = u.input_tokens ?? null, output = u.output_tokens ?? null, read = u.cache_read_input_tokens ?? null;
+      // Use dates whose local year is representable by the four-digit labels.
+      if (!Number.isFinite(time) || time<earliest || time>=latest ||
+          ![input,output,read,write,short,long].every(x=>x===null||(Number.isSafeInteger(x)&&x>=0&&x<1e10))
           || short+long>write || input+output+read+write===0) {quality.bad++;return}
       const sub = !!(o.isSidechain===true || str(o.agentId) || /(^|[\\/])subagents[\\/]|(^|[\\/])agent-[^\\/]+\.jsonl$/i.test(name));
-      const id = str(msg.id) || str(o.requestId);
-      if (!id) quality.missingID++;
-      const key = id ? 'm:'+id : str(o.uuid) ? 'u:'+o.uuid : 'l:'+file+':'+no;
-      const session = index(sessions,JSON.stringify([str(o.sessionId)||'file-'+file, sub ? str(o.agentId)||'agent-'+file : '']));
-      const project = index(projects,str(o.cwd) || '(无工作目录)');
-      const rec = {time,project,session,sub,file,no,version:str(o.version)||'未知版本',model:str(msg.model)||'未知模型',
+      const id = str(msg.id), request=str(o.requestId);
+      if (!id&&!request) quality.missingID++;
+      const key=id?'m:'+id:request?'r:'+request:str(o.uuid)?'u:'+o.uuid:'l:'+file+':'+no;
+      // Numeric fallback IDs cannot collide with a literal session or agent string.
+      const session = index(sessions,JSON.stringify([str(o.sessionId)||file, sub ? str(o.agentId)||file : null]));
+      const project = index(projects,str(o.cwd));
+      const rec = {time,project,session,sub,file,no,version:str(o.version)||'未知版本',model:str(msg.model),
         input,output,read,write,short,long};
       const prev = unique.get(key);
       if(prev){
         quality.duplicates++;
         if(fields.some(k=>rec[k]!==prev[k])) quality.conflict++;
-        // Keep the most complete output snapshot, preferring the original (main) on ties.
-        if (prev.output>output || (prev.output===output && ((!prev.sub&&sub) || (prev.sub===sub && prev.time>time)))) return;
+        // Prefer a usable cache meter, then the most complete output snapshot.
+        // Main transcript copies win ties over subagent copies.
+        if((prev.write===null)!==(write===null)){
+          if(write===null)return;
+        }else if((prev.output??-1)>(output??-1) ||
+            (prev.output===output && ((!prev.sub&&sub) || (prev.sub===sub && prev.time>time))))return;
       }
       unique.set(key,rec);
     }
     function finish(){
       const rows = Array.from(unique.values()).sort((a,b)=>a.time-b.time||a.file-b.file||a.no-b.no);
-      const names = Array.from(projects.keys());
+      const names = Array.from(projects.keys()), interrupted=new Set();
+      // Do not count a missing meter as a zero or join two large writes across it.
+      // Exclude only after deduplication so a complete snapshot can rescue a call.
+      let kept=0;
+      quality.incompleteInput=0;
+      for(const r of rows){
+        if(r.write===null){interrupted.add(r.session);continue}
+        if(interrupted.delete(r.session))r.afterMissing=true;
+        if(r.input===null || r.read===null)quality.incompleteInput++;
+        rows[kept++]=r;
+      }
+      quality.missingWrite=rows.length-kept;
+      rows.length=kept;
       return {rows,names,quality};
     }
     return {add,quality,finish};
   }
-  async function parse(files, progress=()=>{}){
-    const source = reader();
-    for (let f=0;f<files.length;f++){
+
+  async function parse(files, progress=()=>{}, signal){
+    const source=reader(), cap=12*1024*1024;
+    let bytes=0, lastProgress=-Infinity, lastYield=performance.now();
+    for(let f=0;f<files.length;f++){
+      signal?.throwIfAborted();
       const file=files[f], name=file.webkitRelativePath||file.name||'sample.jsonl';
       const handle=file.stream().getReader(), decoder=new TextDecoder();
-      let pending='', number=0, dropping=false;
-      const cap=12*1024*1024;
-      while(true){
-        const {done,value}=await handle.read();
-        const lines=(pending+decoder.decode(value,{stream:!done})).split('\n');
-        pending=done?'':lines.pop();
-        for(const line of lines){
-          number++;
-          if(dropping || line.length>cap){source.quality.lines++;source.quality.bad++;dropping=false;continue}
-          source.add(line,name,number,f);
+      const cancel=()=>{handle.cancel().catch(()=>{})};
+      signal?.addEventListener('abort',cancel,{once:true});
+      let pending=[], length=0, number=0;
+      function consume(part,complete){
+        if(complete && !length && part.length<=cap){
+          source.add(part,name,++number,f);
+          return;
         }
-        if(pending.length>cap || dropping){dropping=true;pending=''}
-        if(done) break;
+        length+=part.length;
+        if(length>cap)pending=[];
+        else if(part)pending.push(part);
+        if(!complete)return;
+        number++;
+        if(length>cap){source.quality.lines++;source.quality.bad++}
+        else if(length)source.add(pending.length===1?pending[0]:pending.join(''),name,number,f);
+        length=0;pending=[];
+      }
+      try{
+        while(true){
+          const {done,value}=await handle.read();
+          signal?.throwIfAborted();
+          if(done){consume(decoder.decode(),true);break}
+          const chunk=decoder.decode(value,{stream:true});
+          // Scan only new text. Re-scanning a long, unfinished JSON line on every
+          // chunk is quadratic, especially with embedded tool results.
+          let start=0, end;
+          while((end=chunk.indexOf('\n',start))!==-1){
+            consume(chunk.slice(start,end),true);
+            start=end+1;
+          }
+          if(start<chunk.length)consume(chunk.slice(start),false);
+          bytes+=value.byteLength;
+          const now=performance.now();
+          if(now-lastProgress>=80){progress(f,bytes);lastProgress=now}
+          if(signal && now-lastYield>=16){
+            await new Promise(resolve=>setTimeout(resolve,0));
+            lastYield=performance.now();
+          }
+          signal?.throwIfAborted();
+        }
+      }finally{
+        signal?.removeEventListener('abort',cancel);
+        handle.releaseLock();
       }
       source.quality.files++;
-      progress(f+1);
+      if(f+1===files.length || performance.now()-lastProgress>=80){
+        progress(f+1,bytes);lastProgress=performance.now();
+      }
     }
+    signal?.throwIfAborted();
     return source.finish();
   }
   function annotate(rows) {
     const prior = new Map();
+    let today, monday;
     for(const r of rows){
       r.day=day(r.time);
-      r.prev=prior.get(r.session);
+      if(r.day!==today){today=r.day;monday=week(today)}
+      r.week=monday;
+      r.prev=r.afterMissing?undefined:prior.get(r.session);
       r.gap=r.prev?Math.round((r.time-r.prev.time)/1000):null;
-      r.large=r.write>=20000 && r.write*2>=r.write+r.input+r.read;
-      r.kind=!r.large?'normal':!r.prev?'first':r.model!==r.prev.model?'switch':
+      r.large=r.read!==null && r.input!==null && r.write>=20000 && r.write>=r.input+r.read;
+      r.kind=!r.large?'normal':r.afterMissing?'gap':!r.prev?'first':
+        (!r.model||!r.prev.model)?'unknown':r.model!==r.prev.model?'switch':
         r.prev.large && r.time-r.prev.time<=60000?'pair':r.time-r.prev.time>=300000?'idle':'burst';
       prior.set(r.session,r);
     }
     return rows;
   }
   function stats(rows){
-    const s={n:rows.length, sessions:new Set(rows.map(r=>r.session)).size,subWrite:0, subN:0, flags:0};
-    for(const k of fields) s[k]=0;
+    const sessions=new Map();
+    let highest=0;
+    const s={n:rows.length, sessions:0, subWrite:0, subN:0, flags:0,
+      input:0,output:0,write:0,read:0,short:0,long:0};
     for(const r of rows){
-      for(const k of fields) s[k]+=r[k];
+      const subtotal=(sessions.get(r.session)??0)+r.write;
+      sessions.set(r.session,subtotal);
+      highest=Math.max(highest,subtotal);
+      s.write+=r.write;s.short+=r.short;s.long+=r.long;
+      s.input=r.input===null||s.input===null?null:s.input+r.input;
+      s.output=r.output===null||s.output===null?null:s.output+r.output;
+      s.read=r.read===null||s.read===null?null:s.read+r.read;
       if (r.sub){s.subWrite+=r.write;s.subN++}
       if (r.large) s.flags++;
     }
+    s.sessions=sessions.size;
+    s.topShare=s.write?highest/s.write:null;
     s.avg=s.n?s.write/s.n:null;
-    s.fraction=s.read+s.input+s.write?s.read/(s.read+s.input+s.write):null;
+    s.fraction=s.read!==null&&s.input!==null&&s.read+s.input+s.write?s.read/(s.read+s.input+s.write):null;
     return s;
   }
   function breakdown(a,b){
@@ -487,14 +642,113 @@ const CacheEngine = (() => {
   }
   function bins(rows,count){
     const out=[];
-    for(let i=0;i<count&&rows.length;i++){
+    count=Math.min(count,rows.length);
+    for(let i=0;i<count;i++){
       const start=Math.floor(i*rows.length/count),end=Math.floor((i+1)*rows.length/count);
-      const list=rows.slice(start,end);
-      if(list.length)out.push({value:stats(list).avg,start,end,peak:list.reduce((p,r)=>p.write>r.write?p:r)});
+      let peak=rows[start], sum=0;
+      for(let j=start;j<end;j++){
+        const r=rows[j];sum+=r.write;
+        if(r.write>=peak.write)peak=r;
+      }
+      out.push({value:sum/(end-start),start,end,peak});
     }
     return out;
   }
-  return {day,reader,parse,annotate,stats,breakdown,bins};
+  // Keep this independent of the selected page and sort direction.
+  function sessionStats(rows){
+    const bySession=new Map();
+    let total=0;
+    for(const r of rows){
+      let s=bySession.get(r.session);
+      if(!s){
+        s={session:r.session,sub:r.sub,time:r.time,n:0,flags:0,write:0,peak:0};
+        bySession.set(r.session,s);
+      }
+      s.time=r.time;
+      s.n++;
+      s.write+=r.write;
+      if(r.large)s.flags++;
+      s.peak=Math.max(s.peak,r.write);
+      total+=r.write;
+    }
+    const groups=Array.from(bySession.values());
+    for(const s of groups)s.share=total?s.write/total:null;
+    return groups;
+  }
+
+  // Compare like-for-like means under A's observed project/model/role mix.
+  // Missing identities and combinations present on only one side carry no weight.
+  function matchedMeans(a,b,names){
+    const map=new Map();
+    for(const [side,rows] of [['a',a],['b',b]]){
+      for(const r of rows){
+        if(!names[r.project-1]||!r.model)continue;
+        const key=r.project+':'+Number(r.sub)+':'+r.model;
+        let cell=map.get(key);
+        if(!cell){
+          cell={project:r.project,model:r.model,sub:r.sub,a:{n:0,write:0},b:{n:0,write:0}};
+          map.set(key,cell);
+        }
+        cell[side].n++;
+        cell[side].write+=r.write;
+      }
+    }
+    const groups=[];
+    let nA=0,nB=0,writeA=0,weightedB=0;
+    for(const g of map.values()){
+      if(!g.a.n||!g.b.n)continue;
+      nA+=g.a.n;nB+=g.b.n;
+      g.a.avg=g.a.write/g.a.n;
+      g.b.avg=g.b.write/g.b.n;
+      writeA+=g.a.write;
+      weightedB+=g.b.avg*g.a.n;
+      groups.push(g);
+    }
+    for(const g of groups)g.impact=(g.b.avg-g.a.avg)*g.a.n/nA;
+    groups.sort((x,y)=>Math.abs(y.impact)-Math.abs(x.impact));
+    return {groups,nA,nB,avgA:nA?writeA/nA:null,avgB:nA?weightedB/nA:null};
+  }
+
+  // Transfer numeric cells by ownership, without structured-cloning thousands
+  // of records containing the same version and model strings.
+  // Only measured, deduplicated rows cross this boundary. Float64 preserves
+  // timestamps and counters above 2^32. Negative counters are never valid,
+  // so -1 can represent a missing optional field without obscuring a real zero.
+  const width=15;
+  function pack({rows,names,quality}){
+    const ids=new Map(),text=[];
+    function code(s){
+      if(!ids.has(s)){ids.set(s,text.length);text.push(s)}
+      return ids.get(s);
+    }
+    const cells=new Float64Array(rows.length*width);
+    let i=0;
+    for(const r of rows){
+      cells[i++]=r.time;cells[i++]=r.project;cells[i++]=r.session;
+      cells[i++]=Number(r.sub);cells[i++]=r.file;cells[i++]=r.no;
+      cells[i++]=code(r.version);cells[i++]=code(r.model);
+      cells[i++]=r.input??-1;cells[i++]=r.output??-1;cells[i++]=r.read??-1;
+      cells[i++]=r.write;cells[i++]=r.short;cells[i++]=r.long;
+      cells[i++]=r.afterMissing?1:0;
+    }
+    return {cells,text,names,quality};
+  }
+  function unpack({cells,text,names,quality}){
+    const rows=new Array(cells.length/width);
+    const optional=x=>x===-1?null:x;
+    let i=0;
+    for(let row=0;row<rows.length;row++){
+      const r={time:cells[i++],project:Math.trunc(cells[i++]),session:Math.trunc(cells[i++]),
+        sub:!!cells[i++],file:Math.trunc(cells[i++]),no:Math.trunc(cells[i++]),
+        version:text[cells[i++]],model:text[cells[i++]],
+        input:optional(cells[i++]),output:optional(cells[i++]),read:optional(cells[i++]),
+        write:Math.trunc(cells[i++]),short:Math.trunc(cells[i++]),long:Math.trunc(cells[i++])};
+      if(cells[i++])r.afterMissing=true;
+      rows[row]=r;
+    }
+    return {rows,names,quality};
+  }
+  return {pack,unpack,day,week,reader,parse,annotate,stats,breakdown,bins,sessionStats,matchedMeans};
 })();
 if(typeof module!=='undefined')module.exports=CacheEngine;
 </script>
@@ -563,82 +817,121 @@ const paths={
 const icon=k=>`<svg class="ic" aria-hidden="true" viewBox="0 0 24 24"><path d="${paths[k]}"/></svg>`;
 document.querySelectorAll('[data-i]').forEach(el=>el.outerHTML=icon(el.dataset.i));
 const fmt=x=>x==null?'—':Math.round(x).toLocaleString('en-US');
-const signed=x=>x==null?'—':(x>0?'+':x<0?'−':'')+fmt(Math.abs(x));
+const signed=x=>x==null?'—':(Math.abs(x)<0.5?'':x>0?'+':'−')+fmt(Math.abs(x));
 const pct=x=>x==null?'—':(100*x).toFixed(1)+'%';
-const compact=x=>x>=1e6?(x/1e6).toFixed(2)+'M':x>=1000?(x/1000).toFixed(x>=10000?0:1)+'k':fmt(x);
+const compact=x=>x>=1e12?(x/1e12).toFixed(2)+'T':x>=1e9?(x/1e9).toFixed(2)+'B':
+  x>=1e6?(x/1e6).toFixed(2)+'M':x>=1000?(x/1000).toFixed(x>=10000?0:1)+'k':fmt(x);
+const axisValue=x=>x>=1e9?+(x/1e9).toFixed(2)+'B':x>=1e6?+(x/1e6).toFixed(2)+'M':
+  x>=1000?+(x/1000).toFixed(2)+'k':+x.toFixed(1);
 const esc=x=>String(x).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const uniq=a=>[...new Set(a)];
-const displayModel=m=>m.replace(/^claude-(\w+)-(\d+)-(\d+).*$/i,(_,n,x,y)=>n[0].toUpperCase()+n.slice(1)+' '+x+'.'+y);
+const displayModel=m=>!m?'未知模型':m.replace(/^claude-(\w+)-(\d+)-(\d+)$/i,(_,n,x,y)=>n[0].toUpperCase()+n.slice(1)+' '+x+'.'+y);
 const time=r=>r.day.slice(5).replace('-','/')+' '+new Date(r.time).toTimeString().slice(0,8);
 const gap=r=>r.gap==null?'—':r.gap<60?r.gap+' 秒':r.gap<3600?Math.floor(r.gap/60)+' 分 '+r.gap%60+' 秒':(r.gap/3600).toFixed(1)+' 小时';
 const typeName=r=>r.sub?'子代理':'主会话';
 const kinds={
   pair:['连续大额写入','repeat','相邻两次大额写入相隔不超过 60 秒。核对这两行之间的模型设置、工具清单和上下文压缩记录，先确认前缀是否相同。'],
   idle:['间隔后大额写入','clock','距同一会话的上次记录至少 5 分钟。检查是否在等待长任务，并核对前一条的缓存期限。日志间隔无法证明缓存过期。'],
+  gap:['记录缺失后写入','file','同一会话上一条用量没有写入计数，无法判断两次大额写入是否连续。可补齐日志后复查。'],
+  unknown:['模型信息不全','info','本条为大额写入。当前或上一条记录缺少模型名，无法判断相邻调用是否使用了同一模型。'],
   first:['首条大额写入','file','导入范围内没有更早的同会话记录。首次载入上下文可能需要大量写入，补齐之前的日志再判断。'],
   switch:['切换模型后写入','swap','上一条调用使用了不同的模型。可在同一模型下复测，避免把切换模型的影响算到版本上。'],
   burst:['单次大额写入','spike','查看前后是否发生上下文压缩、工具清单变更或大量新内容注入。一次大额写入也可能是必要的。'],
   normal:['常规调用','spike','本条未达到大额写入阈值。可与同一会话中相邻调用的写入和读取量比较。']
 };
-let db,files=[],isDemo=true,sets={},stats={},diff,tab='marked',page=0,sort='write',order=-1,groupLabels=[],activeRows=[],worker,job=0;
-const size=8;
+let db,files=[],isDemo=true,sets={},stats={},diff,groupLabels=[],worker,controller,job=0;
+let scoped, labels, selectedMode, comparison, cachedMatch;
+const choices=new Map();
 const on=(name,fn,event='click')=>$(name).addEventListener(event,fn);
-const setOptions=(el,entries,selected)=>{el.replaceChildren(...entries.map(([v,label])=>new Option(label,v)));if(selected!=null)el.value=selected};
+function setOptions(el,entries,selected){
+  const fragment=document.createDocumentFragment();
+  for(const [value,label] of entries)fragment.append(new Option(label,value));
+  el.replaceChildren(fragment);
+  if(selected!=null)el.value=selected;
+}
+const projectName=i=>'P'+i+' · '+(db.names[i-1].split(/[\\/]/).filter(Boolean).at(-1)||'未知目录');
 function start(data,sources,demo){
   db=data;files=sources;isDemo=demo;
   E.annotate(db.rows);
   const projects=uniq(db.rows.map(r=>r.project));
-  setOptions($('project'),[['','全部项目'],...projects.map(i=>[i,`P${i} · ${db.names[i-1].split(/[\\/]/).filter(Boolean).at(-1)||'未命名'}`])]);
-  setOptions($('model'),[['','全部模型'],...uniq(db.rows.map(r=>r.model)).map(m=>[m,displayModel(m)||m])]);
+  db.models=uniq(db.rows.map(r=>r.model));
+  setOptions($('project'),[['','全部项目'],...projects.map(i=>[i,projectName(i)])]);
+  setOptions($('model'),[['','全部模型'],...db.models.map((m,i)=>[i+1,displayModel(m)])]);
   $('dataInfo').innerHTML=icon('data')+(demo?'示例数据':data.quality.files+' 个文件'+(data.quality.sample?' · 示例':''))+icon('right');
   $('reset').hidden=demo;
   $('sampleMark').hidden=!data.quality.sample;
-  $('role').value='all';$('side').value='B';tab='marked';sort='write';order=-1;
+  $('match').setAttribute('aria-expanded','false');
+  choices.clear();selectedMode=null;
+  ledger.reset();
   resetGroups();
 }
-function filtered(){
-  return db.rows.filter(r=>(!$('project').value||r.project===+$('project').value)&&(!$('model').value||r.model===$('model').value));
-}
-function resetGroups(keep){
-  const rows=filtered();
-  const modes=[['version','按版本'],['day','按日期'],['half','按顺序']];
-  const prev=$('mode').value;
-  const enabled=modes.filter(([k])=>k==='half'||uniq(rows.map(r=>r[k])).length>1);
-  setOptions($('mode'),enabled,keep&&enabled.some(([k])=>k===prev)?prev:enabled[0][0]);
+function resetGroups(){
+  const project=+$('project').value, model=+$('model').value;
+  scoped=project||model?db.rows.filter(r=>(!project||r.project===project)&&(!model||r.model===db.models[model-1])):db.rows;
+  labels={half:['前半段','后半段']};
+  for(const k of ['version','day','week'])labels[k]=uniq(scoped.map(r=>r[k]));
+  const modes=[['version','按版本'],['day','按日期'],['week','按周'],['half','按顺序']];
+  const enabled=modes.filter(([k])=>labels[k].length>1);
+  selectedMode??=enabled[0][0];
+  setOptions($('mode'),enabled,labels[selectedMode].length>1?selectedMode:enabled[0][0]);
+  comparison=null;
   choose();
 }
 function choose(){
   const mode=$('mode').value;
-  groupLabels=mode==='half'?['前半段','后半段']:uniq(filtered().map(r=>r[mode]));
+  groupLabels=labels[mode];
   const opts=groupLabels.map((name,i)=>[i,name]);
-  setOptions($('a'),opts,opts.length-2);setOptions($('b'),opts,opts.length-1);
+  const saved=choices.get(mode);
+  let a=groupLabels.indexOf(saved?.a), b=groupLabels.indexOf(saved?.b);
+  if(b<0)b=a===opts.length-1?opts.length-2:opts.length-1;
+  if(a<0)a=b===opts.length-1?opts.length-2:opts.length-1;
+  setOptions($('a'),opts,a);
+  setOptions($('b'),opts,b);
   compare();
 }
 function compare(){
-  const rows=filtered(), mode=$('mode').value;
+  const rows=scoped, mode=$('mode').value;
   const n=Math.floor(rows.length/2);
+  // Retain just the last two groups. Swapping them requires no new log scans.
+  const last=comparison?.mode===mode?comparison.groups:new Map();
+  const groups=new Map();
   for(const k of ['a','b']){
     const i=+$(k).value;
-    const set=mode==='half'?(i?rows.slice(n):rows.slice(0,n)):rows.filter(r=>r[mode]===groupLabels[i]);
-    sets[k.toUpperCase()]=set;stats[k.toUpperCase()]=E.stats(set);
+    let group=last.get(i);
+    if(!group){
+      const set=mode==='half'?(i?rows.slice(n):rows.slice(0,n)):rows.filter(r=>r[mode]===groupLabels[i]);
+      group={rows:set,stats:E.stats(set)};
+    }
+    groups.set(i,group);
+    sets[k.toUpperCase()]=group.rows;
+    stats[k.toUpperCase()]=group.stats;
+    $(k).title=mode==='week'?'本地周，开始于 '+groupLabels[i]:groupLabels[i];
   }
-  page=0;
+  comparison={mode,groups,a:$('a').value,b:$('b').value};
+  if(!choices.has(mode))rememberGroups();
+  cachedMatch=null;
   const {A:a,B:b}=stats;
   diff=E.breakdown(a,b);
   const cautions=[];
-  if(!rows.length) cautions.push('此项目和模型没有共同记录，请更换筛选条件。');
+  if(!rows.length)cautions.push('此项目和模型没有共同记录，请更换筛选条件。');
   else if(!diff)cautions.push('只有一条调用，无法计算两组变化。可查看下方记录，或重新导入更多日志。');
   else {
     if(Math.min(a.n,b.n)<10)cautions.push('至少一组不足 10 次调用，结果仅供排查。');
     if(mode==='half')cautions.push('按调用时间排序后平分记录，奇数时后半段多一条。');
+    if(mode==='week')cautions.push('日期为本地周一，统计至周日。导入的日志可能只覆盖部分日期。');
     if(mode==='version'&&groupLabels.length>2&&!isDemo)cautions.push('当前仅比较所选的两个版本。');
-    if(!isDemo && (uniq(rows.map(r=>r.model)).length>1||uniq(rows.map(r=>r.project)).length>1))
-      cautions.push('包含不同的模型或项目，建议筛到相同工作负载再判断。');
+    if(!isDemo && (!$('model').value && db.models.length>1 || !$('project').value && $('project').options.length>2))
+      cautions.push('可能包含不同的项目或模型，可展开“同类对比”核对。');
   }
-  if(!isDemo&&db.quality.sample)cautions.push('包含合成示例，不能作为真实工单。');
-  if(db.quality.bad||db.quality.missingID||db.quality.conflict)cautions.push('部分记录不完整或存在冲突，请查看数据详情。');
+  const q=db.quality;
+  if(!isDemo&&q.sample)cautions.push('包含合成示例，不能作为真实工单。');
+  if(q.missingWrite)cautions.push('整批导入有 '+fmt(q.missingWrite)+' 次调用缺少写入计数，已排除。');
+  if(q.incompleteInput)cautions.push('有 '+fmt(q.incompleteInput)+' 次调用缺少读取或新输入量，无法判断是否达到大额阈值。');
+  if(q.bad||q.missingID||q.conflict)cautions.push('部分记录不完整或存在冲突，请查看数据详情。');
   $('notice').textContent=cautions.join(' ');$('notice').hidden=!cautions.length;
   $('export').disabled=!rows.length;
+  $('match').disabled=!diff;
+  renderMatch();
   $('insight').hidden=!diff||!diff.total;
   if(diff&&diff.total){
     const sub=Math.abs(diff.sub)>Math.abs(diff.main);
@@ -648,14 +941,8 @@ function compare(){
     const amount=Math.abs(diff.intensity)>Math.abs(diff.amount)?'单次写入量':'调用次数';
     const lead=Math.abs(diff.intensity)===Math.abs(diff.amount)?'两项影响相同。':'<strong>'+amount+'</strong>对总量的影响更大。';
     $('insight').innerHTML=icon('spike')+'<span>'+lead+'按角色看，'+name+'写入'+(delta>0?'增加':'减少')+'了 <strong>'+fmt(Math.abs(delta))+'</strong> tokens。</span><button class="plain" id="focusRole">查看 '+target+' 组'+name+icon('right')+'</button>';
-    $('focusRole').onclick=()=>{
-      $('side').value=target;$('role').value=sub?'sub':'core';
-      tab='all';page=0;sort='write';order=-1;table();
-      $('tabs').querySelector('[data-tab=all]').focus({preventScroll:true});
-      $('tabs').scrollIntoView({block:'start'});
-    };
+    $('focusRole').onclick=()=>ledger.showRole(target,sub);
   }
-  if(!stats[$('side').value].n)$('side').value=b.n?'B':'A';
   const rate=diff&&a.avg?b.avg/a.avg-1:null;
   $('avgs').innerHTML=`<div class="avgValue"><span>${fmt(b.avg)}</span> <small>tokens</small>
   ${rate===null?'':`<span class="change ${rate>0?'rise':''}"><span class="sr">${rate>0?'增加':rate<0?'减少':'持平'}</span>${rate?icon(rate>0?'up':'down'):''}${pct(Math.abs(rate))}</span>`}</div>
@@ -666,30 +953,83 @@ function compare(){
   $('decomp').innerHTML=`<div class="total">${signed(diff?.total)} <small>tokens</small></div>
   <div class="impact">${bars.map(([name,v])=>`<div><span>${name}</span><i><em style="width:${Math.abs(v)/scale*100}%"></em></i><strong>${signed(v)}</strong></div>`).join('')||'<p>需要两组记录才能计算变化。</p>'}</div>
   <table class="metrics"><thead><tr><th>指标</th><th>A 基准组</th><th>B 对比组</th></tr></thead><tbody>${metrics.map(([k,x,y])=>`<tr><td>${k}</td><td>${x}</td><td>${y}</td></tr>`).join('')}</tbody></table>`;
-  graph();table();
+  const count=Math.min(48,...[a.n,b.n].filter(Boolean));
+  for(const group of groups.values()){
+    if(group.count!==count){
+      group.count=count;
+      group.points=E.bins(group.rows,count);
+    }
+  }
+  comparison.count=count;
+  comparison.points=[groups.get(+$('a').value).points,groups.get(+$('b').value).points];
+  graph();ledger.compare();
 }
-for(const k of ['project','model'])on(k,()=>resetGroups(true),'change');
-for(const k of ['a','b']) on(k,()=>{
-  if($('a').value===$('b').value) $(k==='a'?'b':'a').value=(+$(k).value+1)%groupLabels.length;
-  compare();
+function rememberGroups(){
+  choices.set($('mode').value,{a:groupLabels[+$('a').value],b:groupLabels[+$('b').value]});
+}
+for(const k of ['project','model'])on(k,resetGroups,'change');
+for(const k of ['a','b'])on(k,()=>{
+  // Choosing the opposite group exchanges the pair, never a third unrelated label.
+  if($('a').value===$('b').value)$(k==='a'?'b':'a').value=comparison[k];
+  rememberGroups();compare();
 },'change');
-on('mode',choose,'change');
-on('swap',()=>{const a=$('a').value;$('a').value=$('b').value;$('b').value=a;compare()});
+on('mode',()=>{selectedMode=$('mode').value;choose()},'change');
+on('swap',()=>{
+  const a=$('a').value;$('a').value=$('b').value;$('b').value=a;
+  rememberGroups();compare();
+});
+
+function matched(){
+  return cachedMatch??=E.matchedMeans(sets.A,sets.B,db.names);
+}
+function renderMatch(){
+  const panel=$('matched');
+  if(!diff)$('match').setAttribute('aria-expanded','false');
+  panel.hidden=$('match').getAttribute('aria-expanded')!=='true';
+  if(panel.hidden){panel.replaceChildren();return}
+  const m=matched();
+  if(!m.nA){
+    panel.innerHTML='<h3>两组没有可匹配的调用</h3><p>需要同时出现在 A、B 两组的相同项目、模型和角色。缺少项目目录或模型名的调用无法参与。试试其他版本或日期。</p>';
+    return;
+  }
+  const limit=5;
+  const coverage=(n,total)=>fmt(n)+' / '+fmt(total)+' 次（'+pct(n/total)+'）';
+  const change=m.avgA?m.avgB/m.avgA-1:null;
+  const trend=change===null?'':change===0?'持平':(change>0?'增加 ':'减少 ')+pct(Math.abs(change));
+  const thin=m.groups.some(g=>Math.min(g.a.n,g.b.n)<10);
+  const row=g=>`<tr>
+    <td><strong title="${esc(projectName(g.project))}">${esc(projectName(g.project))}</strong>
+      <small><span title="${esc(g.model)}">${esc(displayModel(g.model))}</span> · ${typeName(g)}</small></td>
+    <td>${fmt(g.a.avg)}<small>${fmt(g.a.n)} 次</small></td>
+    <td>${fmt(g.b.avg)}<small>${fmt(g.b.n)} 次</small></td>
+    <td>${signed(g.impact)}</td></tr>`;
+  panel.innerHTML=`<h3>按 A 组的调用构成复算</h3>
+    <p>只比较项目、模型和角色相同的调用。A 组匹配 ${coverage(m.nA,stats.A.n)}，B 组匹配 ${coverage(m.nB,stats.B.n)}。</p>
+    <p class="adjusted">每次平均写入 <strong>A ${fmt(m.avgA)}</strong> <strong>B ${fmt(m.avgB)}</strong> tokens${trend?'，'+trend:''}。</p>
+    <table class="matchTable"><thead><tr><th>项目与角色</th><th>A 单次</th><th>B 单次</th><th>均值影响</th></tr></thead>
+      <tbody>${m.groups.slice(0,limit).map(row).join('')}</tbody></table>
+    <p>${m.groups.length>limit?'显示 '+fmt(m.groups.length)+' 种组合中影响最大的 '+limit+' 种。':''}均值影响 = 该组合单次写入差 × 它在 A 组匹配调用中的占比。任务内容仍可能不同。${thin?'部分组合不足 10 次，仅供参考。':''}</p>`;
+}
+on('match',()=>{
+  $('match').setAttribute('aria-expanded',$('matched').hidden?'true':'false');
+  renderMatch();
+});
 function graph(){
   const el=$('graph'), width=el.clientWidth, height=el.clientHeight;
   if(!width||!height)return;
-  const count=Math.min(48,...['A','B'].map(k=>stats[k].n).filter(Boolean));
-  const A=E.bins(sets.A,count), B=E.bins(sets.B,count);
+  const {count,points:[A,B]}=comparison;
+  const focused=el.querySelector('.hit')===document.activeElement;
   if(!A.length&&!B.length){el.innerHTML='<p>没有可绘制的记录</p>';$('caption').textContent='';return}
   const high=Math.max(1,...[...A,...B].map(s=>s.value));
   const power=10**Math.floor(Math.log10(high/4)), step=[1,1.25,1.5,2,2.5,3,4,5,6,7.5,8,10].find(v=>v*power>=high/4)*power;
   const mx=Math.max(4,4*step);
-  const left=44, right=width-16, top=16, bottom=height-25;
+  const ticks=Array.from({length:5},(_,i)=>axisValue(mx*i/4));
+  const left=Math.max(44,...ticks.map(t=>String(t).length*7+12)), right=width-16, top=16, bottom=height-25;
   const x=i=>count>1?left+i/(count-1)*(right-left):(right+left)/2;
   const y=v=>bottom-v*(bottom-top)/mx;
   const lines=Array.from({length:5},(_,i)=>{
     const v=mx*i/4;
-    return `<path class="grid" d="M${left} ${y(v)}H${right}"/><text x="${left-10}" y="${y(v)+4}" text-anchor="end">${v>=1e6?+(v/1e6).toFixed(2)+'M':v>=1000?+(v/1000).toFixed(2)+'k':+v.toFixed(1)}</text>`;
+    return `<path class="grid" d="M${left} ${y(v)}H${right}"/><text x="${left-10}" y="${y(v)+4}" text-anchor="end">${ticks[i]}</text>`;
   });
   for(let i=0;i<=4;i++){
     if(count===1)break;
@@ -703,7 +1043,7 @@ function graph(){
       const [a,b]=coords[i-1],[c,e]=coords[i], tension=(c-a)*.32;
       d+=`C${a+tension},${b} ${c-tension},${e} ${c},${e}`;
     }
-    const peak=points.findIndex(p=>p.value===Math.max(...points.map(s=>s.value)));
+    const peak=points.reduce((best,p,i)=>p.value>points[best].value?i:best,0);
     return (main?`<path d="${d}V${bottom}H${left}Z" fill="url(#ink)"/>`:'')+
       `<path d="${d}" fill="none" stroke="${main?'var(--accent)':'#8695aa'}" stroke-linejoin="round" stroke-linecap="round" stroke-width="${main?2.6:2}" ${main?'':'stroke-dasharray="5 5"'}/>`+
       (main||count===1?`<circle cx="${x(peak)}" cy="${y(points[peak].value)}" r="4.6" fill="${main?'var(--accent)':'#8695aa'}" stroke="white" stroke-width="2"/>`:'');
@@ -712,10 +1052,12 @@ function graph(){
     ${lines.join('')}${draw(A,false)}${draw(B,true)}<g id="cursor"></g></svg>
     <div id="tip" hidden></div><button class="hit" aria-label="左右键选择分段，上下键选择 A 或 B，回车查看峰值调用"></button>`;
   $('caption').textContent=count===1?'单段均值 · 点击查看峰值调用':`按调用顺序等分为 ${count} 段 · 点击曲线查看分段峰值调用`;
-  let idx=0, series=B.length?'B':'A';
+  let idx=comparison.idx??0, series=comparison.series??(B.length?'B':'A');
   const hit=el.querySelector('.hit'), tip=$('tip');
   function show(i){
     idx=Math.max(0,Math.min(count-1,i));
+    if(!tip.hidden&&idx===comparison.idx&&series===comparison.series)return;
+    comparison.idx=idx;comparison.series=series;
     const px=x(idx);
     $('cursor').innerHTML=`<path stroke="#63788c" stroke-dasharray="3 3" d="M${px} ${top}V${bottom}"/>`+[A,B].map((c,j)=>c[idx]?`<circle cx="${px}" cy="${y(c[idx].value)}" fill="${j?'var(--accent)':'#8695aa'}" r="4" stroke="white" stroke-width="1.5"/>`:'').join('');
     tip.innerHTML='<strong>第 '+(idx+1)+' 段 · 平均写入</strong>'+[A,B].map((v,j)=>v[idx]?`<div>${series===(j?'B':'A')?'当前 ':''}${j?'B':'A'} · 第 ${v[idx].start+1}–${v[idx].end} 次 <b>${fmt(v[idx].value)}</b></div>`:'').join('');
@@ -747,47 +1089,9 @@ function graph(){
     if(ev.detail) hit.onpointermove(ev);
     detail((series==='A'?A:B)[idx].peak,series);
   };
+  if(focused)hit.focus({preventScroll:true});
 }
 new ResizeObserver(()=>{if(db)graph()}).observe($('graph'));
-function table(){
-  const side=$('side').value,role=$('role').value;
-  const all=sets[side].filter(r=>role==='all'||r.sub===(role==='sub'));
-  const marked=all.filter(r=>r.large);
-  for(const t of $('tabs').querySelectorAll('button')){
-    t.setAttribute('aria-pressed',t.dataset.tab===tab);
-    t.querySelector('span').textContent=fmt(t.dataset.tab==='marked'?marked.length:all.length);
-  }
-  const view=tab==='marked'?marked:all;
-  view.sort((a,b)=>(a[sort]-b[sort])*order||b.time-a.time);
-  const n=view.length;page=Math.min(page,Math.max(0,Math.ceil(n/size)-1));
-  activeRows=view.slice(page*size,page*size+size);
-  const head=(k,label)=>`<th aria-sort="${sort!==k?'none':order===-1?'descending':'ascending'}"><button data-sort="${k}">${label}${sort===k?icon(order<0?'down':'up'):''}</button></th>`;
-  const line=(r,i)=>`<tr data-index="${i}">
-    <td><button class="link ${r.kind}" data-row="${i}">${icon(kinds[r.kind][1])}${kinds[r.kind][0]}</button></td>
-    <td class="timing">${time(r)}</td>
-    <td class="agent"><span>${icon(r.sub?'sub':'core')}${typeName(r)} <small>#${String(r.session).padStart(2,'0')}</small></span></td>
-    <td class="model">${esc(displayModel(r.model))}</td>
-    <td class="duration">${gap(r)}</td>
-    <td class="number">${fmt(r.write)}</td>
-    <td class="number">${fmt(r.read)}</td><td>${icon('right')}</td></tr>`;
-  $('records').innerHTML=n?`<table class="records"><thead><tr><th>调用特征</th>${head('time','本地时间')}<th>角色 / 会话</th><th>模型</th><th>距上次调用</th>${head('write','写入 tokens')}${head('read','读取 tokens')}<th></th></tr></thead><tbody>${activeRows.map(line).join('')}</tbody></table>`:
-    `<div class="empty">${all.length?'没有达到阈值的大额写入。<button id="toAll" class="plain">查看全部调用</button>':'此筛选范围内没有调用，请试试其他角色或组别。'}</div>`;
-  $('pager').innerHTML=`<span>${n?`${page*size+1}–${page*size+activeRows.length} / ${fmt(n)} 条`:'0 条'}</span>${tab==='marked'?'<button id="rules" class="plain">大额写入规则</button>':''}
-    ${n>size?`<button id="prev" aria-label="上一页" ${!page?'disabled':''}>${icon('left')}</button><button id="next" aria-label="下一页" ${(page+1)*size>=n?'disabled':''}>${icon('right')}</button>`:''}`;
-}
-on('tabs',e=>{const t=e.target.closest('button');if(t){tab=t.dataset.tab;page=0;table()}});
-for(const key of ['role','side'])on(key,()=>{page=0;table()},'change');
-on('records',e=>{
-  const row=e.target.closest('tr[data-index]'),head=e.target.closest('[data-sort]');
-  if(row)detail(activeRows[row.dataset.index],$('side').value);
-  if(head){order=sort===head.dataset.sort?-order:-1;sort=head.dataset.sort;page=0;table();$('records').querySelector(`[data-sort="${sort}"]`).focus()}
-  if(e.target.id==='toAll'){tab='all';page=0;table()}
-});
-on('pager',e=>{
-  const id=e.target.closest('button')?.id;
-  if(id==='rules')guide();
-  if(id==='prev'||id==='next'){page+=id==='prev'?-1:1;table();$('tabs').scrollIntoView({block:'nearest'})}
-});
 const modal=$('panel');
 function openPanel(title,body,wide=false){
   $('dialogTitle').textContent=title;
@@ -798,35 +1102,41 @@ function openPanel(title,body,wide=false){
 }
 const kv=rows=>`<dl>${rows.map(([k,v])=>`<div><dt>${k}</dt><dd>${v}</dd></div>`).join('')}</dl>`;
 function detail(r,side){
+  const incomplete=r.read===null||r.input===null;
   const evidence=t=>kv([
-    ['本地时间',t.day.slice(0,4)+'/'+time(t)],['会话',typeName(t)+' #'+t.session],['客户端与模型',esc(t.version)+' · '+esc(t.model)],
+    ['本地时间',t.day.slice(0,4)+'/'+time(t)],['会话',typeName(t)+' #'+t.session],['客户端与模型',esc(t.version)+' · '+esc(t.model||'未知模型')],
     ['缓存写入',fmt(t.write)],['5 分钟 / 1 小时',fmt(t.short)+' / '+fmt(t.long)],['期限未标明',fmt(t.write-t.short-t.long)],['缓存读取',fmt(t.read)],
     ['新输入 / 输出',fmt(t.input)+' / '+fmt(t.output)],
     ['日志位置',esc(files[t.file])+' · 第 '+fmt(t.no)+' 行']
   ]);
-  openPanel(`${side} 组 · ${kinds[r.kind][0]}`,`<p>${kinds[r.kind][2]}</p>${evidence(r)}
+  openPanel(`${side} 组 · ${incomplete?'输入信息不全':kinds[r.kind][0]}`,`<p>${incomplete?'读取或新输入计数缺失。已保留写入量，无法判断此次写入是否占总输入的一半。':kinds[r.kind][2]}</p>${evidence(r)}
     ${r.prev?`<details><summary>上一条调用 · 相隔 ${gap(r)}</summary><p>取自全部导入记录，可能在所选比较范围之外。</p>${evidence(r.prev)}</details>`:''}
+    <button id="seeSession">按时间查看本组会话${icon('right')}</button>
     <p>文件名和行号仅用于本地核对。导出的报告不含这两项。</p>`);
+  $('seeSession').onclick=()=>{modal.close();ledger.showSession(r,side)};
 }
 function guide(){
   openPanel('使用说明',`<h3>比较同一项目的两次运行</h3>
     <p>点击“导入日志”，选择 <code>~/.claude/projects/</code> 下一个项目目录，或多选 .jsonl 文件。Windows 通常在 <code>%USERPROFILE%\\.claude\\projects\\</code>。建议包含 subagents 目录。</p>
-    <p>选 A 作为基准，B 作为对比。可以按客户端版本或本地日期分组，只有一个版本和日期时会按时间顺序平分调用。筛选相同的项目和模型可减少干扰。</p>
+    <p>选 A 作为基准，B 作为对比。可按客户端版本、本地日期或自然周分组，只有一个版本和日期时会按时间顺序平分调用。周一为一周的第一天。</p>
+    <h3>定位写入集中的会话</h3>
+    <p>选择“会话排行”，按写入总量、单次峰值或大额次数排序。点击会话可按时间检查本组调用，再点击任意一条核对文件与行号。明细筛选不会改变上方对比和导出范围。</p>
     <h3>如何读图</h3>
     <p>两组按各自调用顺序等分，横轴表示进度。每点是该段的平均写入量，点击靠近某条线的位置查看该段的最大写入。键盘左右键切换分段，上下键切换 A、B 组，回车打开当前组的峰值调用。虚线代表 A 组，实线代表 B 组。</p>
     <h3>写入变化如何计算</h3>
     <p>以 A 组单次平均写入为基准。次数影响为 (B 次数 − A 次数) × A 均值，单次影响为 B 次数 × (B 均值 − A 均值)。两项相加等于总写入变化。横条长度按贡献的绝对值显示。</p>
-    <p>缓存读取占比 = 缓存读取 ÷ (缓存读取 + 缓存写入 + 新输入)。Token 计数不等同于费用，变化可能来自任务差异。</p>
+    <p>“同类对比”只保留两组共有的项目、模型与角色组合，用 A 组各组合的调用占比重新计算 B 组均值。先看两组匹配率，覆盖较少时谨慎解读。</p>
+    <p>缓存读取占比 = 缓存读取 ÷ (缓存读取 + 缓存写入 + 新输入)。缺少任一项时隐藏该组比例。Token 计数不等同于费用，变化可能来自任务差异。</p>
     <h3>哪些记录会被标出</h3>
     <p>大额写入指写入至少 20,000 tokens 且占全部输入至少一半。相同会话和模型下，相邻两次大额写入相隔不超过 60 秒标为连续，间隔达到 5 分钟标为长间隔。标记仅供复核，不能证明缓存过期、内容相同或多扣费。</p>
-    <p>只统计 Claude Code 的 assistant 用量。优先按 message.id 去重，缺失时依次尝试 requestId、uuid、文件行号。优先保留输出量较大的版本。点击标题旁的数据来源查看导入质量。</p>
+    <p>只统计 Claude Code 的 assistant 用量。优先按 message.id 去重，缺失时依次尝试 requestId、uuid、文件行号。有写入计数的快照优先，其次看输出量。点击标题旁的数据来源查看导入质量。</p>
     <button class="primary" data-act="pick">导入日志</button>`);
 }
 on('guide',guide);on('method',guide);on('formula',guide);
 on('dataInfo',()=>{
   const q=db.quality;
   openPanel(isDemo?'示例数据':'本次导入',`<p>${isDemo?'以下是合成的 Claude Code 日志，包含三个版本及两组项目，可下载后重新导入测试。':'统计涵盖全部导入文件。关闭标签页或恢复示例会释放本次导入的数据。'}</p>`+
-    kv([['JSONL 文件',fmt(q.files)],['非空行',fmt(q.lines)],['有效调用',fmt(db.rows.length)],['合并的重复行',fmt(q.duplicates)],['其中用量冲突',fmt(q.conflict)],['缺少消息及请求 ID 的行',fmt(q.missingID)],['忽略的非用量行',fmt(q.ignored)],['损坏或无效的行',fmt(q.bad)]])+
+    kv([['JSONL 文件',fmt(q.files)],['非空行',fmt(q.lines)],['有效调用',fmt(db.rows.length)],['其中输入信息不全',fmt(q.incompleteInput)],['缺少写入计数，已排除',fmt(q.missingWrite)],['合并的重复行',fmt(q.duplicates)],['其中用量冲突',fmt(q.conflict)],['缺少消息及请求 ID 的行',fmt(q.missingID)],['忽略的非用量行',fmt(q.ignored)],['损坏或无效的行',fmt(q.bad)]])+
     `<p>不支持导出的聊天文本、其他工具的日志或整个账单。缺失用量的记录无法计入，缺少 ID 时可能重复统计。超过 12,582,912 个 UTF-16 码元的单行会跳过。</p>
     <button data-act="sample">${icon('download')}下载示例 JSONL</button>
     ${isDemo?'':'<button data-act="reset">清除并恢复示例</button>'}`);
@@ -851,48 +1161,76 @@ function toast(t){
 function stop(){
   job++;
   worker?.terminate();worker=null;
+  controller?.abort();controller=null;
 }
 function loadFiles(list){
   const sources=list.filter(f=>/\.(jsonl|ndjson)$/i.test(f.name));
   if (!sources.length)return loader('未找到 .jsonl 或 .ndjson 文件，请选择 Claude Code 项目日志。');
   stop();
-  const token=job;
-  openPanel('正在本机读取',`<p id="progress">将分析 ${fmt(sources.length)} 个文件…</p><progress max="${sources.length}" value="0"></progress><button data-act="stop">取消导入</button>`);
-  const progress=n=>{if(token===job){$('progress').textContent=`已读取 ${n} / ${sources.length} 个文件`;$('panelbody').querySelector('progress').value=n}};
+  const token=job,total=sources.reduce((n,f)=>n+f.size,0);
+  openPanel('正在本机读取',`<p id="progress">将分析 ${fmt(sources.length)} 个文件…</p><progress aria-labelledby="progress" max="${total||1}" value="0"></progress><button data-act="stop">取消导入</button>`);
+  const progress=(n,bytes)=>{
+    if(token!==job||!modal.open)return;
+    $('progress').textContent=n===sources.length?'正在合并调用并计算统计量…':
+      `已读取 ${pct(bytes/(total||1))} · 完成 ${fmt(n)} / ${fmt(sources.length)} 个文件`;
+    $('panelbody').querySelector('progress').value=bytes;
+  };
   const done=data=>{
-    if(token!==job)return;
+    if(token!==job||!modal.open)return;
     stop();
-    if(!data.rows.length)return loader(`没有可分析的 Claude Code 调用。跳过 ${data.quality.ignored} 条非用量记录，${data.quality.bad} 条损坏或无效记录。请检查日志格式。`);
+    if(!data.rows.length)return loader(`没有可分析的 Claude Code 调用。缺少写入计数 ${data.quality.missingWrite} 次，非用量记录 ${data.quality.ignored} 条，损坏或无效记录 ${data.quality.bad} 条。请检查日志格式。`);
     start(data,sources.map(f=>f.webkitRelativePath||f.name),false);modal.close();
     toast(`已导入 ${fmt(data.rows.length)} 次调用，合并 ${fmt(data.quality.duplicates)} 条重复记录`);
   };
-  const fail=()=>{if(token===job){stop();loader('读取失败，请检查文件是否可访问，或分批选择较小的日志。')}};
-  const fallback=()=>{worker?.terminate();worker=null;E.parse(sources,progress).then(done).catch(fail)};
+  const fail=()=>{if(token===job&&modal.open){stop();loader('读取失败，请检查文件是否可访问，或分批选择较小的日志。')}};
+  const fallback=()=>{
+    if(token!==job||controller||!modal.open)return;
+    worker?.terminate();worker=null;
+    controller=new AbortController();
+    E.parse(sources,progress,controller.signal).then(done,fail);
+  };
   // WebKit can deny blob workers access to a disk-backed File under file://.
   if(location.protocol==='file:' && navigator.vendor==='Apple Computer, Inc.')return fallback();
   let url;
   try{
-    const code=$('engine').textContent+'\nself.onmessage=async e=>{try{const result=await CacheEngine.parse(e.data,n=>self.postMessage({n}));self.postMessage({result})}catch{self.postMessage({error:true})}}';
+    const code=$('engine').textContent+`
+      self.onmessage=async e=>{
+        try{
+          const result=await CacheEngine.parse(e.data,(n,bytes)=>self.postMessage({n,bytes}));
+          const payload=CacheEngine.pack(result);
+          self.postMessage({payload},[payload.cells.buffer]);
+        }catch{self.postMessage({error:true})}
+      };`;
     url=URL.createObjectURL(new Blob([code],{type:'text/javascript'}));
     worker=new Worker(url);
-    worker.onmessage=({data})=>data.error?fallback():data.n?progress(data.n):done(data.result);
+    worker.onmessage=({data})=>{
+      if(token!==job||controller||!modal.open)return;
+      if(data.error)fallback();
+      else if(data.n!=null)progress(data.n,data.bytes);
+      else done(E.unpack(data.payload));
+    };
     worker.onerror=e=>{e.preventDefault();if(token===job)fallback()};
     worker.postMessage(sources);
   }catch{fallback()}
   finally{if(url)URL.revokeObjectURL(url)}
 }
 function demo(){
+  clearTimeout(toastTimer);$('toast').hidden=true;
   const rd=E.reader();
   sampleText().split('\n').forEach((s,i)=>rd.add(s,'cachediff-sample.jsonl',i+1,0));
   rd.quality.files=1;start(rd.finish(),['cachediff-sample.jsonl'],true);
 }
 on('import',()=>loader());
 on('reset',demo);
-on('close',()=>modal.close());
-on('panel',stop,'close');
+on('close',()=>{stop();modal.close()});
+on('panel',stop,'cancel');
+on('panel',()=>{
+  if(modal.open)return;
+  stop();$('panelbody').replaceChildren();
+},'close');
 on('panel',e=>{if(e.target===modal){
   const r=modal.getBoundingClientRect();
-  if(e.clientX<r.left||e.clientX>r.right||e.clientY<r.top||e.clientY>r.bottom)modal.close();
+  if(e.clientX<r.left||e.clientX>r.right||e.clientY<r.top||e.clientY>r.bottom){stop();modal.close()}
 }});
 for(const name of ['files','folder'])on(name,e=>{const list=[...e.target.files];e.target.value='';if(list.length)loadFiles(list)},'change');
 function download(content,name){
@@ -902,42 +1240,72 @@ function download(content,name){
 }
 function report(){
   const q=db.quality;
+  const projects=new Set(),models=new Set();
+  const topRows={A:[],B:[]};
+  // Keep only the ten largest flagged calls per group. Never include the
+  // project/model keys, paths, local session numbers or absolute dates.
+  for(const side of ['A','B']){
+    const top=topRows[side];
+    for(const r of sets[side]){
+      projects.add(r.project);
+      if(r.model)models.add(r.model);
+      if(!r.large || (top.length===10&&r.write<=top[9].write))continue;
+      const index=top.findIndex(x=>x.write<r.write);
+      top.splice(index===-1?top.length:index,0,r);
+      if(top.length>10)top.pop();
+    }
+  }
   const safeLabel=k=>{
     const label=groupLabels[+$(k).value];
     if($('mode').value==='half')return +$(k).value?'second half':'first half';
     if($('mode').value==='day')return 'local day (redacted)';
+    if($('mode').value==='week')return 'local week (Mon–Sun, dates redacted)';
     return /^v?\d{1,4}\.\d{1,4}\.\d{1,5}$/.test(label)?'CLI '+label:'CLI (redacted)';
   };
   const lines=['# CacheDiff · Claude Code cache-write comparison', '',
     isDemo||q.sample?'**SYNTHETIC DEMO · 合成示例，请勿当作真实工单**':'**Local transcript analysis · 本地日志复盘**',
     '',`A = ${safeLabel('a')} · B = ${safeLabel('b')}`,
-    `Scope: ${new Set([...sets.A,...sets.B].map(r=>r.project)).size} project group(s), ${new Set([...sets.A,...sets.B].map(r=>r.model)).size} model(s). Both main and subagent calls included when available.`,
+    `Scope: ${projects.size} project group(s), ${models.size} known model(s). Both main and subagent calls included when available.`,
     '','| Metric | A | B |','| --- | ---: | ---: |'];
   for(const [field,k] of [['n','Calls / 调用'],['write','Cache write / 写入'],['avg','Write per call / 单次写入'],['read','Cache read / 读取'],['input','Uncached input / 新输入'],['output','Output / 输出'],['short','5m writes'],['long','1h writes'],['subN','Subagent calls'],['subWrite','Subagent writes / 子代理写入'],['flags','Large writes / 大额写入']]){
     lines.push(`| ${k} | ${fmt(stats.A[field])} | ${fmt(stats.B[field])} |`);
   }
-  lines.push('','## B − A');
+  lines.push(`| Sessions / 会话 | ${fmt(stats.A.sessions)} | ${fmt(stats.B.sessions)} |`,
+    `| Largest session share of writes / 单个会话最高写入占比 | ${pct(stats.A.topShare)} | ${pct(stats.B.topShare)} |`,
+    `| Cache read share / 读取占比 | ${pct(stats.A.fraction)} | ${pct(stats.B.fraction)} |`,
+    '','## B − A');
   if(diff) lines.push(`- Net writes / 总变化 ${signed(diff.total)} tokens`,
     `- Call volume / 次数影响 ${signed(diff.amount)} tokens (change in calls × A mean)`,
     `- Intensity / 单次影响 ${signed(diff.intensity)} tokens (B calls × change in mean)`,
     `- Split by role / 按角色分解 · main ${signed(diff.main)}, subagents ${signed(diff.sub)}`);
   else lines.push('Insufficient data for a comparison.');
+  if(diff){
+    const m=matched();
+    lines.push('','## Like-for-like comparison / 同类对比',
+      `Matched calls / 匹配调用 · A ${fmt(m.nA)} / ${fmt(stats.A.n)}, B ${fmt(m.nB)} / ${fmt(stats.B.n)}.`);
+    if(m.nA){
+      lines.push(`Writes per call / 每次平均写入 · A ${fmt(m.avgA)}, B ${fmt(m.avgB)} tokens using A's matched call mix.`,
+        'Only shared project, model and role combinations with known identifiers are included. Tasks may still differ.');
+      if(m.groups.some(g=>Math.min(g.a.n,g.b.n)<10))lines.push('At least one matched combination has fewer than 10 calls in one group.');
+    }else lines.push('No shared combination with known project and model in the same role.');
+  }
   for(const s of ['B','A']){
-    const top=sets[s].filter(r=>r.large).sort((a,b)=>b.write-a.write).slice(0,10);
+    const top=topRows[s];
     if(!top.length)continue;
     lines.push('',`## ${s} · Largest flagged writes (up to 10)`,'','| Role | Pattern | Gap (s) | Prior write | Write | Read | 5m / 1h writes |','| --- | --- | ---: | ---: | ---: | ---: | ---: |');
     for(const r of top)lines.push(`| ${r.sub?'subagent':'main'} | ${r.kind} | ${r.gap??'—'} | ${fmt(r.prev?.write)} | ${fmt(r.write)} | ${fmt(r.read)} | ${fmt(r.short)} / ${fmt(r.long)} |`);
   }
   lines.push('','## Checks / 核对范围',`Files ${q.files}, duplicate rows merged ${q.duplicates}, conflicting snapshots ${q.conflict}, missing message and request IDs ${q.missingID}, invalid ${q.bad}, ignored ${q.ignored} (entire import).`,
+    `Missing write count (excluded): ${q.missingWrite}. Missing read or uncached input (kept, ineligible for flags): ${q.incompleteInput}. Counts cover the entire import. A dash indicates unavailable data.`,
     'Deduplicated by message ID, then request ID, UUID or file line. A large write is ≥20,000 tokens and ≥50% of total input. Pair = consecutive large writes within 60s. Idle = gap ≥300s. First = first observed. Switch = model changed. Burst = other large write.',
-    'Prior calls are from the same observed session across the full import. The 5m and 1h columns include only explicitly logged durations.','',
+    'Gap = prior call missing a write count. Unknown = missing model information. Prior calls are from the same observed session across the full import. The 5m and 1h columns include only explicitly logged durations.','',
     'Can you check the request mix and cache behavior against a matched run? These observations do not prove a cache miss, a client regression or a billing error.',
     '请用同一项目、模型和相近任务复测。写入量无法换算订阅额度或账单。');
   if(Math.min(stats.A.n,stats.B.n)<10)lines.push('Small sample: fewer than 10 calls in at least one group.');
   return lines.join('\n')+'\n';
 }
 on('export',()=>{
-  openPanel('导出脱敏报告',`<p>导出 A、B 两组的统计与各自最大的 10 条标记记录，不受下方明细筛选影响。保留版本号、间隔和用量，省略项目名、路径、时间戳、会话 ID、模型名及对话。分享前请检查预览。</p>
+  openPanel('导出脱敏报告',`<p>包含 A、B 两组统计、同类对比与各组最大的 10 条标记记录。明细区的角色和会话筛选不影响报告。保留常规版本号、间隔和用量，省略项目名、路径、时间戳、会话 ID、模型名及对话。分享前请检查预览。</p>
     <textarea id="preview" aria-label="报告预览" readonly spellcheck="false"></textarea>
     <div class="actions"><button data-act="copy">复制报告</button><button class="primary" data-act="save">${icon('download')}下载 Markdown</button></div>`,true);
   $('preview').value=report();
@@ -956,7 +1324,209 @@ on('panelbody',async e=>{
     catch{e.target.closest('button').textContent=document.execCommand('copy')?'已复制':'已选中，请手动复制'}
   }
 });
-demo();
 </script>
+<script>'use strict';
+// The table owns its filters. None of them change the comparison or report.
+const ledger=(()=>{
+  const size=8;
+  const columns={
+    calls:{write:'写入',read:'读取',time:'时间'},
+    sessions:{write:'写入',n:'次数',flags:'大额',peak:'峰值',time:'时间'}
+  };
+  const defaults=()=>({sort:'write',order:-1,page:0});
+  let tab, calls, ranking, session, activeRows, cache;
+  const state=()=>tab==='sessions'?ranking:calls;
+  const sessionName=r=>typeName(r)+' #'+String(r.session).padStart(2,'0');
+  const roleEl=$('role'),sideEl=$('side');
+  const focusTab=()=>{
+    $('tabs').querySelector('[aria-pressed=true]').focus({preventScroll:true});
+    $('tabs').scrollIntoView({block:'start'});
+  };
+  function reset(){
+    tab='marked';calls=defaults();ranking=defaults();session=null;
+    sideEl.value='B';roleEl.value='all';
+    cache=new WeakMap();
+  }
+  function compare(){
+    if(!stats[sideEl.value].n)sideEl.value=stats.B.n?'B':'A';
+    if(session)calls=defaults();
+    session=null;
+    ranking.page=calls.page=0;
+    table();
+  }
+  function showRole(side,sub){
+    sideEl.value=side;roleEl.value=sub?'sub':'core';
+    tab='all';calls=defaults();ranking=defaults();session=null;
+    table();focusTab();
+  }
+  function showSession(r,side){
+    if(sideEl.value!==side || (roleEl.value!=='all' && r.sub!==(roleEl.value==='sub'))){
+      sideEl.value=side;
+      roleEl.value='all';
+      ranking=defaults();
+    }
+    session={session:r.session,sub:r.sub,anchor:r.no!=null?r:null};
+    calls={sort:'time',order:1,page:0};
+    tab='all';
+    table(session.anchor);
+    const anchor=$('records').querySelector('[aria-current=true]');
+    if(anchor){
+      anchor.focus({preventScroll:true});
+      anchor.scrollIntoView({block:'center'});
+    }else focusTab();
+  }
+  function selectTab(next){
+    if(next==='sessions'){
+      if(session)calls=defaults();
+      session=null;
+    }else if(tab!==next)calls.page=0;
+    tab=next;table();
+  }
+  function setSort(key,order){
+    const current=state();
+    current.order=order??(current.sort===key?-current.order:-1);
+    current.sort=key;current.page=0;table();
+  }
+
+  // Cache at most one role and one selected session per live comparison group.
+  // Paging only slices the existing ordered view. Never sort the timeline in place.
+  function viewFor(rows,role){
+    let scope=cache.get(rows);
+    if(!scope || scope.role!==role){
+      const all=role==='all'?rows:rows.filter(r=>r.sub===(role==='sub'));
+      const count=role==='all'?stats[sideEl.value].sessions:new Set(all.map(r=>r.session)).size;
+      scope={all,marked:all.filter(r=>r.large),count,role};
+      cache.set(rows,scope);
+    }
+    let source=scope;
+    if(session){
+      if(scope.focus?.id!==session.session){
+        const all=scope.all.filter(r=>r.session===session.session);
+        scope.focus={id:session.session,all,marked:all.filter(r=>r.large)};
+      }
+      source=scope.focus;
+    }
+    if(tab==='sessions')scope.sessions??=E.sessionStats(scope.all);
+    const {sort,order}=state();
+    const key=tab+':'+sort+':'+order;
+    if(source.key!==key){
+      const view=source[tab].slice();
+      if(sort==='time'&&tab!=='sessions'){
+        if(order===-1)view.reverse();
+      }else if(sort==='write')view.sort((a,b)=>(a.write-b.write)*order||b.time-a.time);
+      else if(sort==='read')view.sort((a,b)=>{
+        if((a.read===null)!==(b.read===null))return a.read===null?1:-1;
+        return (a.read-b.read)*order||b.time-a.time;
+      });
+      else view.sort((a,b)=>(a[sort]-b[sort])*order||b.time-a.time);
+      source.view=view;source.key=key;
+    }
+    return {view:source.view,counts:{marked:source.marked.length,all:source.all.length,sessions:scope.count}};
+  }
+  function head(k,label){
+    const {sort,order}=state();
+    const direction=sort!==k?'none':order===-1?'descending':'ascending';
+    return `<th aria-sort="${direction}"><button data-sort="${k}">${label}${sort===k?icon(order<0?'down':'up'):''}</button></th>`;
+  }
+  function callLine(r,i){
+    const title=r.read===null||r.input===null?'输入信息不全':kinds[r.kind][0];
+    return `<tr data-index="${i}">
+      <td><button class="link ${r.kind}" data-row="${i}" aria-label="${title} · ${sessionName(r)} · ${time(r)} · 写入 ${fmt(r.write)}" ${r===session?.anchor?'aria-current="true"':''}>${icon(kinds[r.kind][1])}${title}</button></td>
+      <td class="timing">${time(r)}</td>
+      <td class="agent"><span>${icon(r.sub?'sub':'core')}${typeName(r)} <small>#${String(r.session).padStart(2,'0')}</small></span></td>
+      <td class="model">${esc(displayModel(r.model))}</td>
+      <td class="duration">${gap(r)}</td>
+      <td class="number"><span>${fmt(r.write)}</span></td>
+      <td class="number">${fmt(r.read)}</td><td>${icon('right')}</td></tr>`;
+  }
+  function sessionLine(r,i){
+    const last=time({day:E.day(r.time),time:r.time});
+    return `<tr data-index="${i}">
+      <td><button class="link" data-session="${i}" aria-label="查看${sessionName(r)}的调用">${icon(r.sub?'sub':'core')}${sessionName(r)}</button></td>
+      <td class="timing">${last}</td>
+      <td class="callCount">${fmt(r.n)} 次<span class="narrowMeta"> · 占 ${pct(r.share)}</span></td>
+      <td>${fmt(r.flags)}</td>
+      <td>${fmt(r.peak)}</td>
+      <td class="number"><span>${fmt(r.write)}</span></td>
+      <td><span class="share"><i><b style="width:${(r.share??0)*100}%"></b></i>${pct(r.share)}</span></td>
+      <td>${icon('right')}</td></tr>`;
+  }
+  function table(anchor){
+    const isRank=tab==='sessions', {view,counts}=viewFor(sets[sideEl.value],roleEl.value);
+    const current=state(), n=view.length;
+    if(anchor)current.page=Math.max(0,Math.floor(view.indexOf(anchor)/size));
+    current.page=Math.min(current.page,Math.max(0,Math.ceil(n/size)-1));
+    const {page,sort,order}=current;
+    activeRows=view.slice(page*size,page*size+size);
+    for(const t of $('tabs').querySelectorAll('button')){
+      t.setAttribute('aria-pressed',t.dataset.tab===tab);
+      t.querySelector('span').textContent=fmt(counts[t.dataset.tab]);
+    }
+    const type=isRank?'sessions':'calls',compact=$('compactSort');
+    if(compact.dataset.type!==type){
+      compact.dataset.type=type;
+      const opts=Object.entries(columns[type]).flatMap(([k,label])=>
+        [[k+'-1',label+'降序'],[k+'1',label+'升序']]);
+      setOptions(compact,opts);
+    }
+    compact.value=sort+order;compact.disabled=!n;
+    $('sessionScope').hidden=!session;
+    $('sessionScope').innerHTML=session?`<span><strong>${sessionName(session)}</strong> · 仅看 ${sideEl.value} 组</span><button class="plain" id="backSessions">${icon('left')}会话排行</button>`:'';
+    const headers=isRank?
+      `<th>角色 / 会话</th>${head('time','最后调用')}${head('n','调用次数')}${head('flags','大额写入')}${head('peak','单次峰值')}${head('write','写入 tokens')}<th>写入占比</th>`:
+      `<th>调用特征</th>${head('time','本地时间')}<th>角色 / 会话</th><th>模型</th><th>距上次调用</th>${head('write','写入 tokens')}${head('read','读取 tokens')}`;
+    $('records').innerHTML=n?`<table class="records ${type}" data-order-by="${sort}"><thead><tr>${headers}<th><span class="sr">查看详情</span></th></tr></thead><tbody>${activeRows.map(isRank?sessionLine:callLine).join('')}</tbody></table>`:
+      `<div class="empty">${counts.all?'没有达到阈值的大额写入。<button id="toAll" class="plain">查看全部调用</button>':'此筛选范围内没有调用，请试试其他角色或组别。'}</div>`;
+    $('pager').innerHTML=`<span role="status">${n?`${page*size+1}–${page*size+activeRows.length} / ${fmt(n)} ${isRank?'个会话':'条'}`:'0 条'}</span>
+      ${tab==='marked'?'<button id="rules" class="plain">大额写入规则</button>':''}
+      ${isRank?'<small>占比按所选组别和角色计算</small>':''}
+      ${n>size?`<button id="prev" aria-label="上一页" ${!page?'disabled':''}>${icon('left')}</button><button id="next" aria-label="下一页" ${(page+1)*size>=n?'disabled':''}>${icon('right')}</button>`:''}`;
+  }
+  on('tabs',e=>{
+    const button=e.target.closest('button');
+    if(button)selectTab(button.dataset.tab);
+  });
+  for(const key of ['role','side'])on(key,()=>{
+    if(session)calls=defaults();
+    session=null;ranking.page=calls.page=0;table();
+  },'change');
+  on('compactSort',e=>{
+    const [,key,order]=/^([a-z]+)(-?1)$/.exec(e.target.value);
+    setSort(key,+order);
+  },'change');
+  on('sessionScope',e=>{
+    if(!e.target.closest('#backSessions'))return;
+    const id=session.session;
+    selectTab('sessions');
+    const i=activeRows.findIndex(r=>r.session===id);
+    if(i>=0)$('records').querySelector(`[data-session="${i}"]`).focus();
+    else focusTab();
+  });
+  on('records',e=>{
+    const row=e.target.closest('tr[data-index]'),header=e.target.closest('[data-sort]');
+    if(row){
+      const r=activeRows[row.dataset.index];
+      if(tab==='sessions')showSession(r,sideEl.value);
+      else detail(r,sideEl.value);
+    }
+    if(header){
+      setSort(header.dataset.sort);
+      $('records').querySelector(`[data-sort="${state().sort}"]`).focus();
+    }
+    if(e.target.id==='toAll'){selectTab('all');focusTab()}
+  });
+  on('pager',e=>{
+    const id=e.target.closest('button')?.id;
+    if(id==='rules')guide();
+    if(id==='prev'||id==='next'){
+      state().page+=id==='prev'?-1:1;table();
+      ($(id).disabled?$(id==='prev'?'next':'prev'):$(id)).focus({preventScroll:true});
+      $('tabs').scrollIntoView({block:'nearest'});
+    }
+  });
+  return {reset,compare,showRole,showSession};
+})();
+
+demo();</script>
 </body>
 </html>

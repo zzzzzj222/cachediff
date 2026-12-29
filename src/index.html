@@ -47,16 +47,21 @@
     <div id="notice" role="status" hidden></div>
     <div class="overview">
       <section class="plot">
-        <div class="plotHeading"><h2>每次调用的平均写入量</h2><button class="plain info" id="method" aria-label="查看平均写入量的计算方式" title="如何计算"><i data-i="info"></i></button><span id="sampleMark">Sample data</span></div>
+        <div class="plotHeading"><h2>每次调用的平均写入量</h2><button class="plain info" id="method" aria-label="查看平均写入量的计算方式" title="如何计算"><i data-i="info"></i></button><span id="sampleMark">合成示例</span></div>
         <div id="avgs"></div>
         <div id="graph"></div>
         <div class="caption" id="caption"></div>
       </section>
       <section class="breakdown">
-        <div class="plotHeading"><h2>写入量变化拆解</h2><button id="formula" class="plain info" aria-label="查看变化拆解公式" title="计算公式"><i data-i="info"></i></button></div>
+        <div class="plotHeading">
+          <h2>写入量变化拆解</h2>
+          <button id="formula" class="plain info" aria-label="查看变化拆解公式" title="计算公式"><i data-i="info"></i></button>
+          <button id="match" class="plain" aria-expanded="false" aria-controls="matched">同类对比<i data-i="right"></i></button>
+        </div>
         <div id="decomp"></div>
       </section>
     </div>
+    <section id="matched" aria-label="按项目、模型与角色匹配" hidden></section>
     <div id="insight" hidden></div>
   </section>
   <section class="ledger" aria-label="调用记录">
@@ -64,12 +69,15 @@
       <div id="tabs" role="group" aria-label="记录类型">
         <button data-tab="marked">大额写入 <span></span></button>
         <button data-tab="all">全部调用 <span></span></button>
+        <button data-tab="sessions">会话排行 <span></span></button>
       </div>
       <div class="tableFilters">
         <label class="select"><select id="side" aria-label="调用记录组别"><option value="B">B 对比组</option><option value="A">A 基准组</option></select></label>
         <label class="select"><i data-i="filter"></i><select id="role" aria-label="调用角色"><option value="all">全部角色</option><option value="core">主会话</option><option value="sub">子代理</option></select></label>
+        <label class="select compactSort"><select id="compactSort" aria-label="明细排序"></select></label>
       </div>
     </div>
+    <div id="sessionScope" hidden></div>
     <div id="records"></div>
     <div class="pager" id="pager"></div>
   </section>
@@ -85,5 +93,7 @@
 <script id="engine">/*ENGINE*/</script>
 <script>/*DEMO*/</script>
 <script>/*APP*/</script>
+<script>/*LEDGER*/
+demo();</script>
 </body>
 </html>

@@ -2,13 +2,14 @@
 // Node.js 22+ · node --test engine.test.cjs · synthetic fixtures only
 const {test} = require('node:test');
 const assert = require('node:assert/strict');
-const {reader, parse, annotate, stats, breakdown, bins, day} = require('./engine.js');
+const {reader, parse, annotate, stats, breakdown, bins, day, week, sessionStats, matchedMeans, pack, unpack} = require('./engine.js');
 
 const base = Date.parse('2026-12-01T12:00:00.000Z');
 const fixture = (id, seconds=0, usage={}, props={}, message={}) => JSON.stringify({
   type:'assistant', timestamp:new Date(base + seconds * 1000).toISOString(),
   sessionId:'s1', cwd:'/mock/测试', version:'2.0.0',
-  message:{id, model:'test-model-a', usage:{input_tokens:1,output_tokens:1,...usage},...message},
+  message:{id, model:'test-model-a', usage:{input_tokens:1,output_tokens:1,
+      cache_read_input_tokens:0,cache_creation_input_tokens:usage.cache_creation?undefined:0,...usage},...message},
   ...props
 });
 const read = (...lines) => {
@@ -187,8 +188,9 @@ test('按字节分片读取 UTF-8、BOM、CRLF 和无尾换行，跨文件去重
     }
   };
   const done=[];
-  const result=await parse([file,new File([line+'\n'],'main.jsonl')],i=>done.push(i));
-  assert.deepEqual(done,[1,2]);
+  const result=await parse([file,new File([line+'\n'],'main.jsonl')],(i,bytesRead)=>done.push([i,bytesRead]));
+  assert.deepEqual(done[0],[0,1]);
+  assert.deepEqual(done.at(-1),[2,bytes.length+new TextEncoder().encode(line+'\n').length]);
   assert.equal(result.quality.files,2);
   assert.equal(result.quality.duplicates,1);
   assert.equal(result.quality.bad,1);
@@ -241,12 +243,167 @@ test('支持精简日志文件的字段组合，同时排除与角色矛盾的�
   const stripped={type:undefined};
   const {rows,quality}=read(
     fixture('short',0,{cache_read_input_tokens:10},stripped),
-    fixture('role',1,{cache_read_input_tokens:11},stripped,{role:'assistant'}),
+    fixture('role',1,{cache_creation_input_tokens:undefined,cache_read_input_tokens:11},stripped,{role:'assistant'}),
     fixture('not-user',2,write(2),{type:'user'}),
     fixture('bad-role',3,write(3),{type:'assistant'},{role:'user'}),
-    fixture('unrelated',4,{},stripped)
+    fixture('unrelated',4,{cache_read_input_tokens:undefined,cache_creation_input_tokens:undefined},stripped)
   );
   assert.equal(quality.ignored,3);
-  assert.equal(rows.length,2);
-  assert.equal(stats(rows).read,21);
+  assert.equal(rows.length,1);
+  assert.equal(quality.missingWrite,1);
+  assert.equal(stats(rows).read,10);
+});
+
+test('写入缺失与真实零值分离，补全快照优先，缺失记录切断连续标记',()=>{
+  const absent={cache_creation_input_tokens:undefined,cache_read_input_tokens:9};
+  const {rows,quality}=read(
+    fixture('start',0,write(24000)),fixture('lost',2,absent),
+    fixture('after',4,write(25000)),fixture('zero',6,write(0)),
+    fixture('rescued',8,{...absent,output_tokens:20}),fixture('rescued',8,write(10))
+  );
+  annotate(rows);
+  assert.equal(quality.missingWrite,1);
+  assert.equal(quality.duplicates,1);
+  assert.equal(quality.conflict,1);
+  assert.equal(rows.length,4);
+  assert.equal(rows[1].kind,'gap');
+  assert.equal(rows[1].prev,undefined);
+  assert.equal(rows[2].write,0);
+  assert.equal(stats(rows).avg,49010/4);
+});
+
+test('读取或新输入缺失时隐藏比例，保留已知写入，避免误报大额',()=>{
+  const {rows,quality}=read(
+    fixture('a',0,{...write(30000),cache_read_input_tokens:null}),
+    fixture('b',1,{...write(30000),input_tokens:undefined,output_tokens:undefined}),
+    fixture('c',2,{...write(20000),input_tokens:0,cache_read_input_tokens:0})
+  );
+  const s=stats(annotate(rows));
+  assert.equal(quality.incompleteInput,2);
+  assert.equal(s.write,80000);
+  assert.deepEqual([s.fraction,s.read,s.input,s.output],[null,null,null,null]);
+  assert.equal(s.flags,1);
+});
+
+test('本地自然周以周一开头，跨年及夏令时周不偏移',()=>{
+  assert.equal(week('2027-01-01'),'2026-12-28');
+  assert.equal(week('2027-01-03'),'2026-12-28');
+  assert.equal(week('2027-01-04'),'2027-01-04');
+  assert.equal(week('2026-03-08'),'2026-03-02');
+  assert.equal(week('2026-11-01'),'2026-10-26');
+  const rows=annotate(read(fixture('a'),fixture('b',86400*7)).rows);
+  assert.notEqual(rows[0].week,rows[1].week);
+});
+
+test('会话合计和最高单次写入可复核，角色隔离，零总量不生成百分比',()=>{
+  const rows=annotate(read(fixture('a',0,write(10)),fixture('b',1,write(0)),
+    fixture('c',2,write(20000),sub),fixture('d',3,write(25000),sub)).rows);
+  const groups=sessionStats(rows);
+  assert.equal(groups.length,2);
+  assert.deepEqual(groups.map(g=>[g.n,g.write,g.peak,g.flags]),[[2,10,10,0],[2,45000,25000,2]]);
+  assert.equal(groups.reduce((n,g)=>n+g.write,0),stats(rows).write);
+  assert.equal(groups[1].share,45000/45010);
+  assert.equal(sessionStats([rows[1]])[0].share,null);
+  assert.deepEqual(sessionStats([]),[]);
+});
+
+test('同类调用按 A 组构成加权，剔除单边组合与缺少项目或模型的记录',()=>{
+  // Both cohorts cut writes in half. The raw average rises only because B has more subagents.
+  const {rows,names}=read(
+    fixture('a',0,write(100)),fixture('b',1,write(100)),fixture('c',2,write(100)),fixture('d',3,write(1000),sub),
+    fixture('e',4,write(50)),fixture('f',5,write(500),sub),fixture('g',6,write(500),sub),fixture('h',7,write(500),sub),
+    fixture('new',8,write(1200),{cwd:'/unpaired'}),fixture('model',9,write(1200),{},{model:'other'}),
+    fixture('x',10,write(9000),{cwd:undefined}),fixture('y',11,write(42),{cwd:undefined}),
+    fixture('x2',12,write(9000),{},{model:undefined}),fixture('y2',13,write(42),{},{model:undefined})
+  );
+  const a=rows.slice(0,4),b=rows.slice(4,8);
+  assert(stats(a).avg<stats(b).avg);
+  const m=matchedMeans([...a,rows[10],rows[12]],[...b,rows[8],rows[9],rows[11],rows[13]],names);
+  assert.deepEqual([m.nA,m.nB,m.avgA,m.avgB],[4,4,325,162.5]);
+  assert.equal(m.groups[0].sub,true);
+  assert.equal(m.groups.reduce((v,g)=>v+g.impact,0),m.avgB-m.avgA);
+  assert.deepEqual(matchedMeans(a,[rows[8]],names),{groups:[],nA:0,nB:0,avgA:null,avgB:null});
+  const reverse=matchedMeans(b,a,names);
+  assert.deepEqual([reverse.avgA,reverse.avgB],[387.5,775]);
+});
+
+test('流式取消会终止底层读取，包括读取未完成的长行',async()=>{
+  const controller=new AbortController();
+  let cancelled=0,pulls=0;
+  const file={name:'cancel.jsonl',stream:()=>new ReadableStream({
+    pull(c){pulls++;c.enqueue(new Uint8Array(5000))},
+    cancel(){cancelled++}
+  })};
+  await assert.rejects(parse([file],(done,bytesRead)=>{
+    assert.equal(done,0);assert.equal(bytesRead,5000);controller.abort();
+  },controller.signal),{name:'AbortError'});
+  assert.equal(cancelled,1);
+  assert(pulls<=2);
+  await assert.rejects(parse([file],()=>{},controller.signal),{name:'AbortError'});
+});
+
+test('文件编号回退值与真的字符串 ID 分开，超长尾行不重复报错',async()=>{
+  const {rows,quality}=await parse([new File([
+    fixture('x',0,write(2),{sessionId:undefined}),'\n',fixture('y',1,write(1),{sessionId:'file-0'}),
+    '\n','x'.repeat(12*1024*1024+1)
+  ],'example.jsonl')]);
+  assert.equal(stats(rows).sessions,2);
+  assert.equal(quality.bad,1);
+  assert.equal(quality.lines,3);
+});
+
+test('消息和请求 ID 不混用，缺模型的相邻大额调用不能认定为同模型',()=>{
+  const {rows,quality}=read(fixture('shared',0,write(30000)),
+    fixture(undefined,2,write(30000),{requestId:'shared'},{model:undefined}),
+    fixture('next',3,write(30000),{},{model:undefined}));
+  assert.equal(quality.duplicates,0);
+  assert.deepEqual(annotate(rows).map(r=>r.kind),['first','unknown','unknown']);
+});
+
+test('多种数据规模下会话和分桶总量、读数和双向拆解均可复算',()=>{
+  let seed=137;
+  const next=n=>(seed=seed*16807%2147483647)%n;
+  for(let trial=0;trial<60;trial++){
+    const n=2+next(400),split=1+next(n-1);
+    const calls=Array.from({length:n},(_,i)=>fixture('r'+i,i,
+      {...write(next(100000)),cache_read_input_tokens:next(40000)},
+      {sessionId:'s'+next(8),cwd:'/p'+next(3),...(next(2)?sub:{})},{model:'m'+next(3)}));
+    const {rows,names}=read(...calls);
+    annotate(rows);
+    const a=rows.slice(0,split),b=rows.slice(split);
+    for(const part of [a,b]){
+      const s=stats(part),groups=sessionStats(part),segments=bins(part,1+next(48));
+      assert.equal(s.write,groups.reduce((v,g)=>v+g.write,0));
+      assert.equal(s.topShare,s.write?Math.max(...groups.map(g=>g.share)):null);
+      assert.equal(s.flags,groups.reduce((v,g)=>v+g.flags,0));
+      assert.equal(s.write,segments.reduce((v,g)=>v+Math.round(g.value*(g.end-g.start)),0));
+      assert.equal(s.n,segments.reduce((v,g)=>v+g.end-g.start,0));
+    }
+    for(const [x,y] of [[a,b],[b,a]]){
+      const d=breakdown(stats(x),stats(y)),m=matchedMeans(x,y,names);
+      assert.equal(d.total,d.amount+d.intensity);
+      assert.equal(d.total,d.main+d.sub);
+      if(m.nA)assert(Math.abs(m.groups.reduce((v,g)=>v+g.impact,0)-m.avgB+m.avgA)<1e-6);
+    }
+  }
+});
+
+test('Worker 传输可逆，保留 32 位以上整数、零、缺失值、来源、断点与字符串',()=>{
+  const result=read(
+    fixture('first',0,{input_tokens:0,output_tokens:0,cache_read_input_tokens:undefined,...write(12345)}),
+    fixture('lost',1,{cache_creation_input_tokens:null}),
+    fixture('after',2,{input_tokens:null,output_tokens:undefined,...write(9_999_999_999),
+      cache_creation:{ephemeral_5m_input_tokens:5_000_000_001,ephemeral_1h_input_tokens:4_999_999_998}}),
+    fixture('sub',3,{...write(0),input_tokens:6_000_000_001},sub,{model:'模型💡'}),
+    fixture('other',4,{...write(6),output_tokens:7_000_000_001,cache_read_input_tokens:9_000_000_001},{version:'本地版'})
+  );
+  const sample=read(...require('./demo.js')().trim().split('\n'));
+  for(const source of [read(),result,sample]){
+    const packed=pack(source),buf=packed.cells.buffer;
+    const data=structuredClone(packed,{transfer:[buf]});
+    assert.equal(buf.byteLength,0);
+    const actual=unpack(data);
+    assert.deepEqual(actual,source);
+    assert.deepEqual(stats(annotate(actual.rows)),stats(annotate(source.rows)));
+  }
 });

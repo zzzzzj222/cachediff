@@ -3,7 +3,7 @@
 **SYNTHETIC DEMO · 合成示例，请勿当作真实工单**
 
 A = CLI 2.1.337 · B = CLI 2.1.346
-Scope: 2 project group(s), 2 model(s). Both main and subagent calls included when available.
+Scope: 2 project group(s), 2 known model(s). Both main and subagent calls included when available.
 
 | Metric | A | B |
 | --- | ---: | ---: |
@@ -18,12 +18,20 @@ Scope: 2 project group(s), 2 model(s). Both main and subagent calls included whe
 | Subagent calls | 264 | 336 |
 | Subagent writes / 子代理写入 | 1,564,440 | 5,382,230 |
 | Large writes / 大额写入 | 6 | 16 |
+| Sessions / 会话 | 8 | 8 |
+| Largest session share of writes / 单个会话最高写入占比 | 19.5% | 29.4% |
+| Cache read share / 读取占比 | 96.0% | 90.6% |
 
 ## B − A
 - Net writes / 总变化 +5,076,287 tokens
 - Call volume / 次数影响 +556,944 tokens (change in calls × A mean)
 - Intensity / 单次影响 +4,519,343 tokens (B calls × change in mean)
 - Split by role / 按角色分解 · main +1,258,497, subagents +3,817,790
+
+## Like-for-like comparison / 同类对比
+Matched calls / 匹配调用 · A 432 / 432, B 528 / 528.
+Writes per call / 每次平均写入 · A 5,801, B 14,211 tokens using A's matched call mix.
+Only shared project, model and role combinations with known identifiers are included. Tasks may still differ.
 
 ## B · Largest flagged writes (up to 10)
 
@@ -53,8 +61,9 @@ Scope: 2 project group(s), 2 model(s). Both main and subagent calls included whe
 
 ## Checks / 核对范围
 Files 1, duplicate rows merged 59, conflicting snapshots 0, missing message and request IDs 0, invalid 0, ignored 0 (entire import).
+Missing write count (excluded): 0. Missing read or uncached input (kept, ineligible for flags): 0. Counts cover the entire import. A dash indicates unavailable data.
 Deduplicated by message ID, then request ID, UUID or file line. A large write is ≥20,000 tokens and ≥50% of total input. Pair = consecutive large writes within 60s. Idle = gap ≥300s. First = first observed. Switch = model changed. Burst = other large write.
-Prior calls are from the same observed session across the full import. The 5m and 1h columns include only explicitly logged durations.
+Gap = prior call missing a write count. Unknown = missing model information. Prior calls are from the same observed session across the full import. The 5m and 1h columns include only explicitly logged durations.
 
 Can you check the request mix and cache behavior against a matched run? These observations do not prove a cache miss, a client regression or a billing error.
 请用同一项目、模型和相近任务复测。写入量无法换算订阅额度或账单。

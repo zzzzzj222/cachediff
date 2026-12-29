@@ -89,6 +89,8 @@ const record=(id,offset,n,v='1.2.3',sub=false)=>JSON.stringify({
 test('离线示例可查看、切换日期和版本、交换组别、定位曲线峰值、翻页和筛选',async t=>{
   const page=await visit(t), q=s=>page.locator(s);
   assert.match(await q('#dataInfo').innerText(),/示例/);
+  assert.equal(await q('#sampleMark').innerText(),'合成示例');
+  assert(await q('#sampleMark').isVisible());
   assert.equal(await q('#mode').inputValue(),'version');
   const [a,b]=await Promise.all(['#a','#b'].map(s=>q(s).inputValue()));
   assert.notEqual(a,b);
@@ -164,6 +166,7 @@ test('多文件导入、明细溯源、转义不可信文本、报告脱敏及 M
     payload(filename,[b1,b1,record('b2',25,52000,custom,true)])
   ]);
   assert.match(await q('#dataInfo').innerText(),/2 个文件/);
+  assert(await q('#sampleMark').isHidden());
   assert.match(await q('#decomp .total').innerText(),/\+78,000/);
   await q('#dataInfo').click();
   const summary=await q('#panelbody dl>div').evaluateAll(rows=>Object.fromEntries(
@@ -261,7 +264,178 @@ test('键盘查看两组同一分段、方向提示、角色下钻，示例重�
   const sample=await download(page,'[data-act=sample]');
   await q('#close').click();
   await upload(page,[{...sample,mimeType:'application/x-ndjson'}]);
+  assert(await q('#sampleMark').isVisible());
   await q('#export').click();
   assert.match(await q('#preview').inputValue(),/SYNTHETIC DEMO/);
+  await assertClean(page);
+});
+
+test('排行合计、进入会话、从峰值回到准确位置，导出范围始终不变',async t=>{
+  const page=await visit(t), q=s=>page.locator(s);
+  const getReport=async()=>{
+    await q('#export').click();
+    const report=await q('#preview').inputValue();
+    await q('#close').click();
+    return report;
+  };
+  const initial=await getReport();
+  assert.match(initial,/Matched calls .*A 432 \/ 432, B 528 \/ 528/);
+  assert.match(initial,/A 5,801, B 14,211/);
+  assert.match(initial,/Largest session share[^\n]+29\.4%/);
+  assert.doesNotMatch(initial,/orbit-web|atlas-api|sonnet|opus|#17/i);
+  await q('#match').click();
+  assert.equal(await q('#match').getAttribute('aria-expanded'),'true');
+  assert.equal(await q('.matchTable tbody tr').count(),3);
+  assert.match(await q('.adjusted').textContent(),/B 14,211/);
+  await q('[data-tab=sessions]').click();
+  const writes=(await q('.sessions .number').allTextContents()).map(s=>Number(s.replaceAll(',','')));
+  assert.equal(writes.length,8);
+  assert.equal(writes.reduce((a,b)=>a+b,0),7582534);
+  assert.deepEqual(writes,[...writes].sort((a,b)=>b-a));
+  assert.match(await q('.share').first().innerText(),/29.4%/);
+  await q('[data-session="0"]').press('Enter');
+  assert.match(await q('#sessionScope').innerText(),/子代理 #17/);
+  assert.equal(await q('[data-tab=all] span').textContent(),'86');
+  assert.equal(await q('[data-sort=time]').evaluate(e=>e.closest('th').getAttribute('aria-sort')),'ascending');
+  await q('[data-tab=marked]').click();
+  assert.equal(await q('[data-tab=marked] span').textContent(),'11');
+  assert((await q('.agent').allInnerTexts()).every(s=>s.includes('#17')));
+  assert.equal(await getReport(),initial);
+  await q('#backSessions').click();
+  assert.equal(await q('[data-tab=sessions]').getAttribute('aria-pressed'),'true');
+  assert.equal(await q('[data-session="0"]').evaluate(el=>el===document.activeElement),true);
+  await q('[data-tab=marked]').click();
+  await q('[data-sort=write]').click();
+  await q('[data-row="0"]').click();
+  const label=await q('#panelbody dl').first().innerText();
+  await q('#seeSession').click();
+  const current=q('[data-row][aria-current=true]');
+  assert.equal(await current.count(),1);
+  await current.press('Enter');
+  assert.equal(await q('#panelbody dl').first().innerText(),label);
+  await page.keyboard.press('Escape');
+  await q('#side').selectOption('A');
+  assert(await q('#sessionScope').isHidden());
+  assert.equal(await q('[data-tab=all] span').textContent(),'432');
+  await assertClean(page);
+});
+
+test('筛选保留已选的版本对，按本地自然周比较时隐藏所有日期',async t=>{
+  const page=await visit(t,{timezoneId:'America/Los_Angeles'}),q=s=>page.locator(s);
+  const current=async()=>Promise.all(['a','b'].map(id=>q('#'+id+' option:checked').textContent()));
+  await q('#a').selectOption('0');
+  const pair=await current();
+  assert.deepEqual(pair,['2.1.330','2.1.346']);
+  await q('#project').selectOption({index:1});
+  assert.deepEqual(await current(),pair);
+  await q('#a').selectOption('2');
+  assert.deepEqual(await current(),[pair[1],pair[0]]);
+  await q('#mode').selectOption('week');
+  assert.match(await q('#notice').innerText(),/周一/);
+  await q('#mode').selectOption('version');
+  assert.deepEqual(await current(),[pair[1],pair[0]]);
+  // UTC Monday 06:07 is still Sunday on the Pacific coast.
+  await upload(page,[payload('week.jsonl',[record('a',0,10),record('b',7200,30),record('c',86400,60)])]);
+  await q('#mode').selectOption('week');
+  assert.deepEqual(await current(),['2026-11-23','2026-11-30']);
+  assert.match(await q('#decomp .total').innerText(),/\+80/);
+  await q('#match').click();
+  assert.match(await q('#matched').innerText(),/1 \/ 1/);
+  assert.match(await q('#matched').innerText(),/2 \/ 2/);
+  await q('#export').click();
+  const report=await q('#preview').inputValue();
+  assert.match(report,/local week/);
+  assert.doesNotMatch(report,/2026-11|2026-12|secret-|<svg|__probe/);
+  await assertClean(page);
+});
+
+test('未匹配的角色不产生加权结论，缺写入时保留旧结果并明确解释',async t=>{
+  const page=await visit(t),q=s=>page.locator(s);
+  const missing=JSON.parse(record('lost',11,0));
+  delete missing.message.usage.cache_creation_input_tokens;
+  delete missing.message.usage.cache_creation;
+  const partial=JSON.parse(record('partial',9,63000,'1.2.4',true));
+  delete partial.message.usage.cache_read_input_tokens;
+  await upload(page,[payload('partial.jsonl',[record('zero',1,0),JSON.stringify(partial),JSON.stringify(missing)])]);
+  assert.match(await q('#notice').innerText(),/1 次调用缺少写入计数/);
+  assert.match(await q('#notice').innerText(),/1 次调用缺少读取/);
+  assert.match(await q('#decomp .total').innerText(),/\+63,000/);
+  await q('#match').click();
+  assert.match(await q('#matched').innerText(),/没有可匹配/);
+  assert.equal(await q('[data-tab=marked] span').textContent(),'0');
+  await q('#toAll').click();
+  await q('[data-row="0"]').click();
+  assert.match(await q('#dialogTitle').innerText(),/输入信息不全/);
+  await q('#close').click();
+  await q('#export').click();
+  const report=await q('#preview').inputValue();
+  assert.match(report,/Missing write count \(excluded\): 1/);
+  assert.match(report,/No shared combination/);
+  assert.match(report,/\| Cache read \/ 读取 \| 12 \| — \|/);
+  assert.doesNotMatch(report,/secret-|<svg|__probe/);
+  await q('#close').click();
+  await upload(page,[payload('missing.jsonl',[JSON.stringify(missing)])],false);
+  assert.match(await q('[role=alert]').innerText(),/缺少写入计数 1 次/);
+  await q('#close').click();
+  assert.match(await q('#decomp .total').innerText(),/\+63,000/);
+  await assertClean(page);
+});
+
+test('窄屏会话排序和跨页返回，筛选后不会复用旧会话缓存',async t=>{
+  const page=await visit(t,{viewport:{width:320,height:720}}),q=s=>page.locator(s);
+  const many=Array.from({length:24},(_,i)=>{
+    const msg=JSON.parse(record('row'+i,i,23000+i,i<3?'1.0.0':'1.2.3',i%2===1));
+    msg.sessionId='session'+i;
+    msg.cwd='/'+'very-long-name'.repeat(38);
+    return JSON.stringify(msg);
+  });
+  await upload(page,[payload('long.ndjson',many)]);
+  await q('#match').click();
+  await q('[data-tab=sessions]').click();
+  assert(await q('#compactSort').isVisible());
+  await q('#compactSort').selectOption('write1');
+  assert.equal(await q('.sessions .number').first().textContent(),'23,003');
+  await q('#next').click();
+  const onPage=await q('.sessions .number').allTextContents();
+  assert.equal(onPage[0],'23,011');
+  await q('[data-session="1"]').click();
+  assert.equal(await q('.calls td.number').first().textContent(),onPage[1]);
+  await q('#backSessions').click();
+  assert.deepEqual(await q('.sessions .number').allTextContents(),onPage);
+  await q('#role').selectOption('sub');
+  assert.equal(await q('[data-tab=sessions] span').textContent(),'11');
+  assert((await q('[data-session]').allInnerTexts()).every(s=>s.includes('子代理')));
+  for(const width of [320,375,390,430,768,905,1131,1366]){
+    await page.setViewportSize({width,height:844});
+    assert(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1),'横向溢出 '+width);
+  }
+  await assertClean(page);
+});
+
+test('无 Worker 时也显示单文件的字节进度，取消会中断流并允许重新导入',async t=>{
+  const page=await visit(t),q=s=>page.locator(s);
+  const initial=await q('#decomp').innerText();
+  await q('#import').click();
+  await q('#drop').evaluate(el=>{
+    Object.defineProperty(window,'Worker',{value:undefined});
+    const original=File.prototype.stream;
+    File.prototype.stream=function(){
+      if(this.name!=='in-progress.jsonl')return original.call(this);
+      return new ReadableStream({
+        start(c){c.enqueue(new Uint8Array(25))},
+        cancel(){window.__streamCancelled=true}
+      });
+    };
+    const dt=new DataTransfer();
+    dt.items.add(new File([new Uint8Array(100)],'in-progress.jsonl'));
+    el.dispatchEvent(new DragEvent('drop',{dataTransfer:dt,bubbles:true,cancelable:true}));
+  });
+  await page.waitForFunction(()=>document.querySelector('progress')?.value===25);
+  assert.match(await q('#progress').innerText(),/25.0%/);
+  await q('[data-act=stop]').click();
+  await page.waitForFunction(()=>window.__streamCancelled);
+  assert.equal(await q('#decomp').innerText(),initial);
+  await upload(page,[payload('small.jsonl',[record('a',0,10),record('b',12,25)])]);
+  assert.match(await q('#decomp .total').innerText(),/\+15/);
   await assertClean(page);
 });
