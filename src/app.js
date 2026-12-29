@@ -38,7 +38,8 @@ const gap=r=>{
   if(s<3600)return Math.floor(s/60)+L(' 分 ','m ')+s%60+L(' 秒','s');
   return (s/3600).toFixed(1)+L(' 小时','h');
 };
-const typeName=r=>r.sub?L('子代理','Subagent'):L('主会话','Main');
+const typeName=r=>r.sub?L('子代理','Subagent'):r.unmarked?L('未标明','Unknown'):L('主会话','Main');
+const hasUnmarked=()=>!!(stats.A.unmarked||stats.B.unmarked);
 const callCount=n=>fmt(n)+L(' 次',n===1?' call':' calls');
 const fileCount=n=>fmt(n)+L(' 个文件',n===1?' file':' files');
 const groupName=k=>L(k+' 组','Group '+k);
@@ -103,10 +104,7 @@ function labelSources(reset=false){
 }
 function start(data,sources,demo,baseline=null){
   db=data;files=sources;isDemo=demo;
-  E.annotate(db.rows);
-  const projects=new Set(),models=new Set();
-  for(const r of db.rows){projects.add(r.project);models.add(r.model)}
-  db.projects=[...projects];db.models=[...models];
+  copies.init();
   labelSources(true);
   $('match').setAttribute('aria-expanded','false');
   choices.clear();selectedMode=null;
@@ -122,20 +120,23 @@ function start(data,sources,demo,baseline=null){
   ledger.reset();
   resetGroups();
 }
+function filtered(rows){
+  const project=+$('project').value, model=+$('model').value;
+  return project||model?rows.filter(r=>(!project||r.project===project)&&(!model||r.model===db.models[model-1])):rows;
+}
 function resetGroups(){
   baselines.recheck();
-  const project=+$('project').value, model=+$('model').value;
-  scoped=project||model?db.rows.filter(r=>(!project||r.project===project)&&(!model||r.model===db.models[model-1])):db.rows;
-  if(scoped===db.rows&&db.labels)labels=db.labels;
+  scoped=filtered(db.rows);
+  if(scoped===db.rows)labels=db.labels;
   else{
     const version=new Set(),day=new Set(),week=new Set();
     for(const r of scoped){version.add(r.version);day.add(r.day);week.add(r.week)}
     labels={version:[...version],day:[...day],week:[...week],half:['first','second']};
-    if(scoped===db.rows)db.labels=labels;
   }
   comparison=null;
   configureGroups();
 }
+const modes=['version','day','week','half'];
 function configureGroups(){
   baselines.controls();
   if(savedBaseline){
@@ -143,7 +144,7 @@ function configureGroups(){
     compare();
     return;
   }
-  const enabled=['version','day','week','half'].filter(k=>labels[k].length>1||choices.has(k));
+  const enabled=modes.filter(k=>labels[k].length>1||choices.has(k));
   selectedMode??=enabled[0];
   setOptions($('mode'),enabled.map(k=>[k,modeName(k)]),selectedMode);
   choose();
@@ -165,22 +166,70 @@ function choose(){
   setOptions($('b'),opts,b);
   compare();
 }
-function rowsFor(mode,label){
-  if(mode==='all')return scoped;
+function rowsFor(mode,label,rows=scoped){
+  if(mode==='all')return rows;
   if(mode==='half'){
-    const n=Math.floor(scoped.length/2);
-    return label==='first'?scoped.slice(0,n):scoped.slice(n);
+    const n=E.splitAt(rows);
+    return label==='first'?rows.slice(0,n):rows.slice(n);
   }
-  return scoped.filter(r=>r[mode]===label);
+  return rows.filter(r=>r[mode]===label);
+}
+function currentRows(rows){
+  const {mode,label,only}=baselines.range;
+  if(mode==='half'&&!E.splitAt(rows))return [];
+  const selected=rowsFor(mode,label,rows);
+  return only?selected.filter(r=>r.version===only):selected;
+}
+function rangeGroup(rows,{mode,label,only}){
+  const versions=new Map();
+  return {mode,label,only,rows,versions,stats:E.stats(rows),
+    coverage:Snapshot.coverage(rows,versions),points:E.bins(rows,48)};
+}
+function baselineGroup(){
+  const {mode,label,only}=baselines.range;
+  // Keep one unfiltered B, never its approval or a previous baseline's risk.
+  const cached=scoped===db.rows&&db.fullRange;
+  if(cached&&cached.mode===mode&&cached.label===label&&cached.only===only)return cached;
+  const group=rangeGroup(currentRows(scoped),baselines.range);
+  if(scoped===db.rows)db.fullRange=group;
+  return group;
+}
+// Stage just the groups that will open by default. Holding the new state
+// locally keeps cancellation safe until the last calculation has finished.
+async function prepareImport(source,signal){
+  const data=await E.prepare(source,signal);
+  if(data.rows.length<32768||data.quality.mixed)return data;
+  const baseline=baselines.pending??savedBaseline;
+  if(baseline&&baseline.sample===!!data.quality.sample){
+    data.fullRange=rangeGroup(data.rows,{mode:'all',label:''});
+    await E.yieldToUI(signal);
+  }else{
+    const mode=modes.find(k=>data.labels[k].length>1);
+    const names=data.labels[mode],groups=new Map();
+    data.mixes=new WeakMap();
+    for(let i=names.length-2;i<names.length;i++){
+      const rows=rowsFor(mode,names[i],data.rows);
+      groups.set(i,{rows,stats:E.stats(rows)});
+      await E.yieldToUI(signal);
+      if(rows.length){
+        E.mix(rows,data.names,data.mixes);
+        await E.yieldToUI(signal);
+      }
+    }
+    data.fullPair={mode,groups};
+  }
+  return data;
 }
 function compare(){
   if(savedBaseline){
-    const {mode,label}=baselines.range;
-    sets.A=[];sets.B=rowsFor(mode,label);
+    const group=baselineGroup();
+    const {mode,versions,coverage,points}=group;
+    sets.A=[];sets.B=group.rows;
     stats.A=Snapshot.stats(savedBaseline);
-    stats.B=E.stats(sets.B);
-    const count=Math.min(48,stats.B.n);
-    comparison={mode,count,coverage:Snapshot.coverage(sets.B),points:[[],E.bins(sets.B,count)]};
+    stats.B=group.stats;
+    const risk=Snapshot.review(savedBaseline,stats.B,versions,mode,db.labels.version.length>1,labels.day.length);
+    comparison={mode,count:points.length,coverage,risk,versions,points:[[],points]};
+    $('currentRange').setAttribute('aria-invalid',String(!stats.B.n));
   }else{
     const mode=$('mode').value;
     // A filter changes the option indexes. Reuse groups only inside the
@@ -200,26 +249,26 @@ function compare(){
       sets[k.toUpperCase()]=group.rows;
       stats[k.toUpperCase()]=group.stats;
     }
-    const count=Math.min(48,...[stats.A.n,stats.B.n].filter(Boolean));
-    for(const group of groups.values()){
-      if(group.count!==count){
-        group.count=count;
-        group.points=E.bins(group.rows,count);
-      }
-    }
+    const unsplit=mode==='half'&&scoped.length>1&&scoped[0].time===scoped.at(-1).time;
+    const count=unsplit?1:Math.min(48,Math.max(stats.A.n,stats.B.n));
+    for(const group of groups.values())group.points??=E.bins(group.rows,count);
     const a=$('a').value,b=$('b').value;
-    comparison={mode,groups,a,b,count,points:[groups.get(+a).points,groups.get(+b).points]};
+    comparison={mode,groups,a,b,count,unsplit,points:[groups.get(+a).points,groups.get(+b).points]};
+    for(const id of ['a','b','swap'])$(id).disabled=comparison.unsplit;
     if(scoped===db.rows)db.fullPair={mode,groups};
     if(!choices.has(mode))rememberGroups();
   }
   cachedMatch=null;
-  comparison.review=!!savedBaseline&&baselines.needsReview(stats.B);
-  diff=comparison.review?null:E.breakdown(stats.A,stats.B);
+  comparison.review=!!savedBaseline&&comparison.risk.required&&!baselines.confirmed;
+  const mid=Math.floor(scoped.length/2);
+  comparison.tied=comparison.mode==='half'&&mid>0&&scoped[mid-1].time===scoped[mid].time;
+  diff=comparison.review||copies.unresolved()?null:E.breakdown(stats.A,stats.B);
   renderComparison();
   ledger.compare();
 }
 function renderScope(){
-  const {mode,review}=comparison;
+  const {mode,risk}=comparison;
+  const review=comparison.review&&!copies.unresolved();
   const missing=[];
   if(!savedBaseline){
     for(const k of ['a','b']){
@@ -227,12 +276,13 @@ function renderScope(){
       $(k).setAttribute('aria-invalid',String(unavailable));
       if(unavailable)missing.push(k.toUpperCase()+' · '+groupLabel(mode,groupLabels[+$(k).value]));
     }
-  }else if(!stats.B.n)missing.push('B · '+groupLabel(mode,baselines.range.label));
+  }else if(!stats.B.n)missing.push('B · '+baselines.rangeName());
   const empty=!scoped.length;
   $('scopeReview').hidden=!review&&!empty&&!missing.length;
   $('resetFilters').hidden=review||(!empty&&!missing.length);
   $('useAll').hidden=!review;
-  $('recentDay').hidden=!review||labels.day.length<2;
+  $('recentDay').hidden=!review||mode!=='all'||labels.day.length<2;
+  $('onlyVersion').hidden=!review||!risk?.alternative;
   let message='';
   if(empty){
     message=L('该项目和模型没有共同记录。请调整或清除筛选。','No calls match both filters. Change the project or model, or clear the filters.');
@@ -243,15 +293,19 @@ function renderScope(){
   }else if(review){
     const n=callCount(stats.B.n),date=labels.day.at(-1);
     const scopes=[];
-    if(labels.day.length>1)scopes.push(L(`跨 ${fmt(labels.day.length)} 天`,`${fmt(labels.day.length)} days`));
-    if(labels.version.length>1)scopes.push(L('含多个版本','multiple versions'));
+    if(mode==='all'&&labels.day.length>1)scopes.push(L(`跨 ${fmt(labels.day.length)} 天`,`${fmt(labels.day.length)} days`));
+    if(comparison.versions.size>1)scopes.push(L('含多个版本','multiple versions'));
     const scope=scopes.length?L('，'+scopes.join('，'),' across '+scopes.join(' and ')):'';
-    message=L(`B 共 ${n}${scope}。可能含有 A 的旧调用，请先选择复测范围。`,
-      `B contains ${n}${scope}. It may include calls from A. Choose the retest range before comparing.`);
+    const same=risk.same?L(`其中 ${callCount(risk.same)}与基线版本相同。`,
+      `${fmt(risk.same)} ${risk.same===1?'uses':'use'} the same CLI as A. `):'';
+    const equal=risk.identical?L('用量汇总与基线一致。','The usage totals match A. '):'';
+    message=L(`B 共 ${n}${scope}。${same}${equal}可能含有旧调用，请核对复测范围。`,
+      `B contains ${n}${scope}. ${same}${equal}Choose the retest range to avoid counting old calls.`);
     $('recentDay').textContent=L('仅选 ','Only ')+date;
-    $('useAll').textContent=L(`使用全部 ${n}`,`Use all ${n}`);
+    $('onlyVersion').textContent=risk.alternative?L('仅选 ','Only ')+risk.alternative:'';
+    $('useAll').textContent=mode==='all'?L(`使用全部 ${n}`,`Use all ${n}`):L(`确认使用这 ${n}`,`Confirm ${n}`);
   }
-  if(!review){$('recentDay').textContent='';$('useAll').textContent=''}
+  if(!review)for(const id of ['recentDay','onlyVersion','useAll'])$(id).textContent='';
   $('scopeText').textContent=message;
   for(const id of ['a','b','currentRange']){
     if(message&&($(id).getAttribute('aria-invalid')==='true'||(id==='currentRange'&&review)))
@@ -268,28 +322,41 @@ function renderComparison(){
   const {mode}=comparison;
   if(!savedBaseline){
     for(const k of ['a','b']){
-      const label=groupLabel(mode,groupLabels[+$(k).value]);
+      const label=comparison.unsplit?(stats[k.toUpperCase()].n?modeName('all'):'—'):groupLabel(mode,groupLabels[+$(k).value]);
+      if(comparison.unsplit)$(k).selectedOptions[0].textContent=label;
       $(k).title=mode==='week'?L('本地周，开始于 ','Local week starting ')+label:label;
     }
   }
   const {A:a,B:b}=stats;
+  copies.render();
   renderScope();
   const cautions=[];
+  if(comparison.unsplit)cautions.push(L('所有调用都在同一毫秒，无法判断先后。下方仅列出用量，请选择其他分组或导入不同时间的记录。',
+    'All calls have the same timestamp. They cannot be ordered into halves. Choose another grouping or import calls from a different time.'));
   if(scoped.length===1&&!savedBaseline&&mode==='half')cautions.push(L('只有一条调用，无法计算两组变化。可查看下方记录，或重新导入更多日志。','Only one call is available. Inspect it below, import more logs or load a saved baseline.'));
   if(diff){
     if(Math.min(a.n,b.n)<10)cautions.push(L('至少一组不足 10 次调用，结果仅供排查。','At least one group has fewer than 10 calls. Treat changes as preliminary.'));
-    if(mode==='half')cautions.push(L('按调用时间排序后平分记录，奇数时后半段多一条。','Calls are split in time order. The second half gets the extra call for an odd count.'));
+    if(mode==='half')cautions.push(comparison.tied?
+      L('分界处有多次调用发生在同一毫秒，已放入同一组。两组调用数可能不同。',
+        'Calls at the boundary share a timestamp and stay together. Group sizes may differ.'):
+      L('按调用时间排序后平分记录，奇数时后半段多一条。','Calls are split in time order. The second half gets the extra call for an odd count.'));
     if(mode==='week')cautions.push(L('日期为本地周一，统计至周日。导入的日志可能只覆盖部分日期。','Weeks start on the Monday shown and end on Sunday, in local time. Logs may cover a partial week.'));
     if(!savedBaseline&&mode==='version'&&labels.version.length>2&&!isDemo)cautions.push(L('当前仅比较所选的两个版本。','Only the two selected versions are compared.'));
     if(savedBaseline?.caution)cautions.push(L('基线来源包含不完整或冲突记录。','The baseline source contained incomplete or conflicting records.'));
     if(savedBaseline){
       const c=comparison.coverage;
+      if(baselines.confirmed)cautions.push(L('已确认 B 的范围。快照不含明细，无法排除重复调用。',
+        'B range confirmed. The saved summary cannot rule out overlap.'));
       if(c.projects!==savedBaseline.projects||c.models!==savedBaseline.models)
         cautions.push(L(`项目组 / 已知模型数量不同（A 为 ${fmt(savedBaseline.projects)} / ${fmt(savedBaseline.models)}，B 为 ${fmt(c.projects)} / ${fmt(c.models)}）。请核对任务是否可比。`,
           `Project / known model counts differ (A ${fmt(savedBaseline.projects)} / ${fmt(savedBaseline.models)}, B ${fmt(c.projects)} / ${fmt(c.models)}). Check that the tasks are comparable.`));
     }
   }
   const q=db.quality;
+  $('role').querySelector('[value=core]').textContent=hasUnmarked()?L('主会话和未标明','Main + unknown'):L('主会话','Main');
+  if(hasUnmarked())cautions.push(savedBaseline?
+    L('B 中角色未标明的调用和主会话合计。','Calls with unknown roles in B are included in the main total.'):
+    L('未标明角色的调用和主会话合计，同类对比时只与未标明的调用匹配。','Unknown roles count toward the main total. Match mix pairs them only with other unknown roles.'));
   if(!isDemo&&q.sample)cautions.push(L('包含合成示例，不能作为真实工单。','Contains synthetic data. Do not submit as a real incident.'));
   if(q.missingWrite)cautions.push(L(`整批导入有 ${fmt(q.missingWrite)} 次调用缺少写入计数，已排除。`,`Calls excluded across the import for missing write counts: ${fmt(q.missingWrite)}.`));
   if(q.incompleteInput)cautions.push(L(`有 ${fmt(q.incompleteInput)} 次调用缺少读取或新输入量，无法判断是否达到大额阈值。`,`Calls with missing input or read counts cannot be flagged (${fmt(q.incompleteInput)} across the import).`));
@@ -317,7 +384,7 @@ function renderComparison(){
   const bars=diff?[[L('调用次数变化','Call count'),diff.amount],[L('单次写入变化','Writes per call'),diff.intensity]]:[];
   const scale=Math.max(1,...bars.map(x=>Math.abs(x[1])));
   $('decomp').innerHTML=`<div class="total">${signed(diff?.total)} <small>tokens</small></div>
-  <div class="impact">${bars.map(([name,v])=>`<div><span>${name}</span><i><em style="width:${Math.abs(v)/scale*100}%"></em></i><strong>${signed(v)}</strong></div>`).join('')||`<p>${comparison.review?L('请先确认 B 的复测范围。','Confirm the range for B first.'):L('需要两组记录才能计算变化。','Two groups are needed to calculate a change.')}</p>`}</div>
+  <div class="impact">${bars.map(([name,v])=>`<div><span>${name}</span><i><em style="width:${Math.abs(v)/scale*100}%"></em></i><strong>${signed(v)}</strong></div>`).join('')||`<p>${copies.unresolved()?L('请先核对疑似副本。','Review suspected copies first.'):comparison.review?L('请先确认 B 的复测范围。','Confirm the range for B first.'):L('需要两组记录才能计算变化。','Two groups are needed to calculate a change.')}</p>`}</div>
   <table class="metrics"><thead><tr><th>${L('指标','Metric')}</th><th>${L('A 基准组','A Baseline')}</th><th>${titleB}</th></tr></thead><tbody>${metrics.map(([k,x,y])=>`<tr><td>${k}</td><td>${x}</td><td>${y}</td></tr>`).join('')}</tbody></table>`;
   graph();
 }
@@ -328,14 +395,15 @@ function renderInsight(){
   const sub=Math.abs(diff.sub)>Math.abs(diff.main);
   const delta=sub?diff.sub:diff.main;
   const target=savedBaseline||delta>0?'B':'A';
-  const name=sub?L('子代理','Subagent'):L('主会话','Main session');
+  const name=sub?L('子代理','Subagent'):hasUnmarked()?L('主会话和未标明角色的调用','Main and unknown role'):L('主会话','Main session');
   const amount=Math.abs(diff.intensity)>Math.abs(diff.amount)?L('单次写入量','Writes per call'):L('调用次数','Call count');
   const lead=Math.abs(diff.intensity)===Math.abs(diff.amount)?L('两项影响相同。','Both effects are equal in size. '):
     L(`<strong>${amount}</strong>对总量的影响更大。`,`<strong>${amount}</strong> had the larger effect. `);
   const v=fmt(Math.abs(delta));
   const body=L(`按角色看，${name}写入${changeName(delta)}了 <strong>${v}</strong> tokens。`,
     `${name} writes ${delta>0?'rose':'fell'} by <strong>${v}</strong> tokens.`);
-  const open=L(`查看 ${target} 组${name}`,`View ${target} · ${sub?'subagents':'main calls'}`);
+  const open=L(`查看 ${target} 组${sub?'子代理':hasUnmarked()?'主会话及未标明':'主会话'}`,
+    `View ${target} · ${sub?'subagents':hasUnmarked()?'main + unknown':'main calls'}`);
   const canOpen=!savedBaseline||(sub?stats.B.subN:stats.B.n-stats.B.subN)>0;
   $('insight').innerHTML=icon('spike')+'<span>'+lead+body+'</span>'+(canOpen?`<button class="plain" id="focusRole">${open}${icon('right')}</button>`:'');
   if(canOpen)$('focusRole').onclick=()=>ledger.showRole(target,sub);
@@ -382,13 +450,22 @@ function renderMatchSummary(m){
   const opposite=raw*adjusted<0;
   const coverage=(n,total)=>n===total?'100%':!n?'0%':n/total<.0005?'&lt;0.1%':
     n/total>=.9995?'&gt;99.9%':pct(n/total);
-  const label=m.nA?rateLabel(adjusted):L('无匹配调用','No shared calls');
-  const detail=opposite?L(`原始均值${rateLabel(raw)}，按 A 组构成复算后方向相反。请核对项目、模型和角色占比。`,
-    `Raw mean ${rateLabel(raw)}. The direction reverses with A’s mix. Check project, model and role shares.`):'';
+  const thin=m.groups.some(g=>Math.min(g.a.n,g.b.n)<10);
+  const tooFew=m.nA>0&&Math.min(m.nA,m.nB)<10;
+  const label=!m.nA?L('无匹配调用','No shared calls'):tooFew&&adjusted!==null?
+    L('匹配样本较少','Few matched calls'):rateLabel(adjusted);
+  const detail=[];
+  if(m.nA&&(thin||m.nA<stats.A.n||m.nB<stats.B.n)){
+    const counts=`A ${fmt(m.nA)} / ${fmt(stats.A.n)} · B ${fmt(m.nB)} / ${fmt(stats.B.n)}`;
+    detail.push(L('匹配调用 ','Matched calls ')+counts+(thin?
+      L('。部分组合不足 10 次，请展开核对。',' · Some groups have fewer than 10 calls. Expand to check.'):''));
+  }
+  if(opposite)detail.push(L(`原始均值${rateLabel(raw)}，按 A 组构成复算后方向相反。请核对项目、模型和角色占比。`,
+    `Raw mean ${rateLabel(raw)}. The direction reverses with A’s mix. Check project, model and role shares.`));
   $('match').innerHTML=`<span class="mixLink">${L('同类对比','Match mix')}${icon('right')}</span>
-    <span class="mixResult">${m.nA?L('按 A 组构成 ','With A’s mix '):''}<strong>${label}</strong></span>
+    <span class="mixResult">${m.nA&&!tooFew?L('按 A 组构成 ','With A’s mix '):''}<strong>${label}</strong></span>
     <span class="mixCoverage">${L('覆盖率','Coverage')} · A ${coverage(m.nA,stats.A.n)} · B ${coverage(m.nB,stats.B.n)}</span>
-    ${detail?`<span class="mixNote">${detail}</span>`:''}`;
+    ${detail.length?`<span class="mixNote">${detail.join(' ')}</span>`:''}`;
 }
 function renderMatch(){
   const panel=$('matched'),button=$('match');
@@ -447,7 +524,10 @@ function graph(){
   const mx=Math.max(4,4*step);
   const ticks=Array.from({length:5},(_,i)=>axisValue(mx*i/4));
   const left=Math.max(44,...ticks.map(t=>String(t).length*7+12)), right=width-16, top=16, bottom=height-25;
-  const x=i=>count>1?left+i/(count-1)*(right-left):(right+left)/2;
+  // Each side has its own resolution. Align progress, never array offsets.
+  const fraction=(i,v)=>v.length>1?i/(v.length-1):.5;
+  const nearest=(f,v)=>Math.round(f*Math.max(0,v.length-1));
+  const x=(i,v)=>left+fraction(i,v)*(right-left);
   const y=v=>bottom-v*(bottom-top)/mx;
   const lines=Array.from({length:5},(_,i)=>{
     const v=mx*i/4;
@@ -459,42 +539,50 @@ function graph(){
   }
   const draw=(points,main)=>{
     if (!points.length)return '';
-    const coords=points.map((p,i)=>[x(i),y(p.value)]);
+    const coords=points.map((p,i)=>[x(i,points),y(p.value)]);
     let d=`M${coords[0].join(' ')}`;
     for(let i=1;i<coords.length;i++){
       const [a,b]=coords[i-1],[c,e]=coords[i], tension=(c-a)*.32;
       d+=`C${a+tension},${b} ${c-tension},${e} ${c},${e}`;
     }
     const peak=points.reduce((best,p,i)=>p.value>points[best].value?i:best,0);
-    return (main?`<path d="${d}V${bottom}H${left}Z" fill="url(#ink)"/>`:'')+
-      `<path d="${d}" fill="none" stroke="${main?'var(--accent)':'#8695aa'}" stroke-linejoin="round" stroke-linecap="round" stroke-width="${main?2.6:2}" ${main?'':'stroke-dasharray="5 5"'}/>`+
-      (main||count===1?`<circle cx="${x(peak)}" cy="${y(points[peak].value)}" r="4.6" fill="${main?'var(--accent)':'#8695aa'}" stroke="white" stroke-width="2"/>`:'');
+    const color=main?'var(--accent)':'var(--baseline)';
+    return (main&&points.length>1?`<path class="area" d="${d}V${bottom}H${left}Z" fill="url(#ink)"/>`:'')+
+      (points.length>1?`<path class="curve" d="${d}" fill="none" stroke="${color}" stroke-linejoin="round" stroke-linecap="round" stroke-width="${main?2.6:2}" ${main?'':'stroke-dasharray="5 5"'}/>`:'')+
+      (main||points.length===1||B.length===1||!B.length?`<circle cx="${x(peak,points)}" cy="${y(points[peak].value)}" r="4.6" fill="${color}" stroke="var(--paper)" stroke-width="2"/>`:'');
   };
   const reference=savedBaseline?
-    `<path class="savedLine" d="M${left} ${y(stats.A.avg)}H${right}" stroke="#657990" stroke-width="2" stroke-dasharray="5 5"/>`:'';
+    `<path class="savedLine" d="M${left} ${y(stats.A.avg)}H${right}" stroke="var(--saved-mean)" stroke-width="2" stroke-dasharray="5 5"/>`:'';
   const keys=savedBaseline?
     L('左右键切换 B 组分段，回车查看峰值调用','Left or right selects a B segment. Enter opens the peak call.'):
     L('左右键选择分段，上下键选择 A 或 B，回车查看峰值调用','Left or right selects a segment. Up or down switches groups. Enter opens the peak call.');
-  el.innerHTML=`<svg width="${width}" height="${height}" aria-hidden="true"><defs><linearGradient id="ink" x1="0" x2="0" y1="0" y2="1"><stop stop-color="#27af92" stop-opacity=".32"/><stop offset="1" stop-color="#27af92" stop-opacity=".02"/></linearGradient></defs>
+  el.innerHTML=`<svg width="${width}" height="${height}" aria-hidden="true"><defs><linearGradient id="ink" x1="0" x2="0" y1="0" y2="1"><stop stop-color="var(--area)" stop-opacity=".32"/><stop offset="1" stop-color="var(--area)" stop-opacity=".02"/></linearGradient></defs>
     ${lines.join('')}${draw(A,false)}${draw(B,true)}${reference}<g id="cursor"></g></svg>
     <div id="tip" hidden></div><button class="hit" aria-label="${keys}"></button>`;
   $('caption').textContent=savedBaseline?L('虚线为 A 组保存的均值 · 点击 B 组曲线查看峰值调用','Dashed line = saved mean for A. Select a B segment to inspect its peak.'):
+    A.length&&B.length&&A.length!==B.length?L(`按调用进度对齐 · A ${A.length} 段，B ${B.length} 段 · 选择分段查看峰值`,
+      `By call progress · Segments A ${A.length}, B ${B.length} · Select to inspect a peak`):
     count===1?L('单段均值 · 点击查看峰值调用','One segment · Select to inspect its peak'):
     L(`按调用顺序等分为 ${count} 段 · 点击曲线查看分段峰值调用`,`${count} segments in call order · Select a segment to inspect its peak`);
   let idx=comparison.idx??0, series=comparison.series??(B.length?'B':'A');
   const hit=el.querySelector('.hit'), tip=$('tip');
+  const active=()=>series==='A'?A:B;
   function show(i){
-    idx=Math.max(0,Math.min(count-1,i));
+    idx=Math.max(0,Math.min(active().length-1,i));
     if(!tip.hidden&&idx===comparison.idx&&series===comparison.series)return;
     comparison.idx=idx;comparison.series=series;
-    const px=x(idx);
-    $('cursor').innerHTML=`<path stroke="#63788c" stroke-dasharray="3 3" d="M${px} ${top}V${bottom}"/>`+[A,B].map((c,j)=>c[idx]?`<circle cx="${px}" cy="${y(c[idx].value)}" fill="${j?'var(--accent)':'#8695aa'}" r="4" stroke="white" stroke-width="1.5"/>`:'').join('');
+    const px=x(idx,active()),f=fraction(idx,active());
+    $('cursor').innerHTML=`<path stroke="var(--muted)" stroke-dasharray="3 3" d="M${px} ${top}V${bottom}"/>`+[A,B].map((c,j)=>{
+      const k=nearest(f,c);
+      return c.length?`<circle cx="${x(k,c)}" cy="${y(c[k].value)}" fill="${j?'var(--accent)':'var(--baseline)'}" r="4" stroke="var(--paper)" stroke-width="1.5"/>`:'';
+    }).join('');
     const segment=L(`第 ${idx+1} 段 · 平均写入`,`Segment ${idx+1} · Mean writes`);
     tip.innerHTML=`<strong>${segment}</strong>`+(savedBaseline?`<div>A · ${L('基线均值','Saved mean')} <b>${fmt(stats.A.avg)}</b></div>`:'')+
       [A,B].map((v,j)=>{
-        if(!v[idx])return '';
-        const id=j?'B':'A', range=`${v[idx].start+1}–${v[idx].end}`;
-        return `<div>${series===id?L('当前 ','Selected '):''}${id} · ${L('第 '+range+' 次','calls '+range)} <b>${fmt(v[idx].value)}</b></div>`;
+        if(!v.length)return '';
+        const point=v[nearest(f,v)];
+        const id=j?'B':'A', range=`${point.start+1}–${point.end}`;
+        return `<div>${series===id?L('当前 ','Selected '):''}${id} · ${L('第 '+range+' 次','calls '+range)} <b>${fmt(point.value)}</b></div>`;
       }).join('');
     tip.hidden=false;
     tip.style.left=Math.max(0,Math.min(width-tip.offsetWidth,px>width/2?px-tip.offsetWidth-12:px+12))+'px';
@@ -503,26 +591,32 @@ function graph(){
   hit.onpointermove=ev=>{
     // The readout floats over the plot. Moving onto its text should keep
     // the current segment in view instead of choosing a point behind it.
-    if(!tip.hidden&&ev.pointerType==='mouse'){
+    if(ev.type==='pointermove'&&!tip.hidden&&ev.pointerType==='mouse'){
       const t=tip.getBoundingClientRect();
       if(ev.clientX>=t.left&&ev.clientX<t.right&&ev.clientY>=t.top&&ev.clientY<t.bottom)return;
     }
     const box=el.getBoundingClientRect();
-    const segment=Math.max(0,Math.min(count-1,Math.round((ev.clientX-box.left-left)*(count-1)/(right-left))));
-    const dy=ev.clientY-box.top;
-    series=A[segment]&&(!B[segment]||Math.abs(dy-y(A[segment].value))<Math.abs(dy-y(B[segment].value)))?'A':'B';
-    show(segment);
+    const dx=ev.clientX-box.left,dy=ev.clientY-box.top;
+    const f=Math.max(0,Math.min(1,(dx-left)/Math.max(1,right-left)));
+    const distance=v=>{
+      if(!v.length)return Infinity;
+      const i=nearest(f,v);
+      return Math.hypot(dx-x(i,v),dy-y(v[i].value));
+    };
+    series=distance(A)<distance(B)?'A':'B';
+    show(nearest(f,active()));
   };
   hit.onpointerleave=hideTip;hit.onblur=hideTip;
   hit.onfocus=()=>show(idx);
   hit.onkeydown=ev=>{
     if(ev.key==='ArrowUp'||ev.key==='ArrowDown'){
       ev.preventDefault();
-      if(A[idx]&&B[idx])series=series==='A'?'B':'A';
-      show(idx);
+      const f=fraction(idx,active());
+      if(A.length&&B.length)series=series==='A'?'B':'A';
+      show(nearest(f,active()));
     }
     if(['ArrowLeft','ArrowRight','End','Home'].includes(ev.key)){
-      ev.preventDefault();show(ev.key==='End'?count-1:ev.key==='Home'?0:idx+(ev.key==='ArrowLeft'?-1:1));
+      ev.preventDefault();show(ev.key==='End'?active().length-1:ev.key==='Home'?0:idx+(ev.key==='ArrowLeft'?-1:1));
     }
   };
   hit.onclick=ev=>{

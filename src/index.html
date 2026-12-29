@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="zh-CN">
+<html lang="zh-CN" data-version="{{VERSION}}">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
@@ -54,11 +54,16 @@
       <i data-i="info"></i><span id="savedSummary"></span>
       <button class="plain" id="exitBaseline" data-en="Remove baseline"><i data-i="close"></i>退出基线</button>
     </div>
+    <div id="copyReview" hidden>
+      <div id="copySummary" role="status"></div>
+      <button id="reviewCopies" aria-describedby="copySummary"></button>
+    </div>
     <div id="scopeReview" hidden>
       <div id="scopeText" role="status"></div>
       <div class="scopeActions">
         <button id="resetFilters" data-en="Clear filters" hidden>清除筛选</button>
         <button id="recentDay" hidden></button>
+        <button id="onlyVersion" hidden></button>
         <button id="useAll" hidden></button>
       </div>
     </div>
@@ -97,7 +102,7 @@
     </div>
     <div id="sessionScope" hidden></div>
     <div id="records"></div>
-    <div class="pager" id="pager"></div>
+    <div class="pager" id="pager"><span id="pageStatus" role="status" aria-atomic="true"></span><div id="pageControls"></div></div>
   </section>
   <footer data-en="Local token counts cannot establish subscription usage or charges.">Token 用量取自本地日志，无法据此推算订阅额度或实际账单。<button id="reset" class="plain" hidden data-en="Clear logs and restore demo">清除导入，恢复示例</button></footer>
 </main>
@@ -116,6 +121,7 @@
 <script>/*APP*/</script>
 <script>/*PANELS*/</script>
 <script>/*BASELINES*/</script>
+<script>/*COPIES*/</script>
 <script>/*REPORT*/</script>
 <script>/*LEDGER*/
 demo();</script>

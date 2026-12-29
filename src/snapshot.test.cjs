@@ -136,3 +136,43 @@ test('合成与非合成记录混入同一批时拒绝生成快照，无论文�
     assert.throws(()=>save(rows,'all',quality),/invalid/);
   }
 });
+
+test('复测范围按最终 B 计数，跨版本同日、仅剩旧模型和相同汇总都须核对',()=>{
+  const old=data.rows.filter(r=>r.version==='2.1.337').slice(0,10);
+  const fresh=data.rows.filter(r=>r.version==='2.1.346').slice(0,10);
+  const a=save(old);
+  const check=(rows,mode='day',multiple=true,days=1)=>{
+    const versions=new Map();
+    const c=Snapshot.coverage(rows,versions);
+    assert.equal(c.projects,new Set(rows.map(r=>r.project)).size);
+    return Snapshot.review(a,E.stats(rows),versions,mode,multiple,days);
+  };
+  const mixed=check([...old.slice(-4),...fresh]);
+  assert.equal(mixed.required,true);
+  assert.equal(mixed.same,4);
+  assert.equal(mixed.alternative,'2.1.346');
+  assert.equal(check(old.slice(-4)).required,true);
+  assert.equal(check(old,'version').required,true);
+  assert.equal(check(old,'day',false).required,true);
+  assert.equal(check(old.map(r=>({...r,version:'v2.1.337'}))).same,10);
+  assert.equal(check(fresh).required,false);
+  assert.equal(check(fresh,'all',true,2).required,true);
+  assert.equal(check(old.slice(0,4),'day',false).required,false);
+  assert.equal(check([]).required,false);
+  assert.equal(check([...old,...fresh,{...old[0],version:'local'}]).alternative,null);
+  assert.equal(check([...old,{...fresh[0],version:'not-a-version'}]).alternative,null);
+  assert.equal(check([...old,...fresh],'week').required,true);
+});
+
+test('疑似副本只在快照保留质量标志',()=>{
+  const usage={input_tokens:1,output_tokens:1,cache_read_input_tokens:3,cache_creation_input_tokens:500};
+  const row={...JSON.parse(one(usage)),requestId:'secret-request',uuid:'secret-row'};
+  const weak=structuredClone(row);
+  delete weak.message.id;
+  delete weak.uuid;
+  const {rows,quality}=load([JSON.stringify(row),JSON.stringify(weak)]);
+  assert.equal(quality.suspects.length,1);
+  const b=save(rows.slice(0,1),'all',quality);
+  assert.equal(b.caution,true);
+  assert.doesNotMatch(encode(b),/secret|suspect|filename|\\.jsonl/);
+});

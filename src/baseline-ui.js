@@ -1,19 +1,14 @@
 'use strict';
 const baselines=(()=>{
-  let pending=null,ranges,range,allConfirmed=false,sequence=0;
+  let pending=null,ranges,range,confirmed=false,sequence=0;
   function resetRange(){
     range={mode:'all',label:''};
     recheck();
   }
-  function recheck(){allConfirmed=false}
-  // Schema 1 deliberately has no dates or IDs. These are reasons to ask,
-  // never proof that any particular call belongs to the earlier run.
-  function needsReview(b){
-    if(range.mode!=='all'||allConfirmed||!b.n)return false;
-    const a=savedBaseline.totals;
-    return labels.version.length>1||labels.day.length>1 ||
-      (savedBaseline.cli&&labels.version[0]===savedBaseline.cli&&b.n>=a.n) ||
-      (a.n===b.n&&a.write===b.write&&a.read===b.read&&a.input===b.input);
+  function recheck(){confirmed=false}
+  function rangeName(){
+    const label=range.mode==='all'?modeName('all'):groupLabel(range.mode,range.label);
+    return range.only?label+' · '+range.only:label;
   }
   function discardPending(){sequence++;pending=null}
   function controls(){
@@ -45,7 +40,8 @@ const baselines=(()=>{
     const select=$('currentRange');
     ranges=[{mode:'all',label:''}];
     select.replaceChildren(new Option(modeName('all'),'0'));
-    for(const mode of ['version','day','week','half']){
+    for(const mode of modes){
+      if(mode==='half'&&!E.splitAt(scoped))continue;
       if(mode!==range.mode&&(labels[mode].length<2||scoped.length<2))continue;
       const group=document.createElement('optgroup');
       group.label=modeName(mode);
@@ -57,15 +53,22 @@ const baselines=(()=>{
       select.append(group);
     }
     let i=ranges.findIndex(r=>r.mode===range.mode&&r.label===range.label);
+    if(range.only&&i>=0){
+      i=ranges.length;
+      const prefix=range.mode==='week'?L('周 · ','Week · '):'';
+      select.append(new Option(prefix+rangeName(),String(i)));
+      ranges.push(range);
+    }
     if(i<0){
       i=ranges.length;
-      const option=new Option(groupLabel(range.mode,range.label),String(i));
+      const option=new Option(rangeName(),String(i));
       option.disabled=true;
       select.append(option);
       ranges.push(range);
     }
     select.setAttribute('aria-invalid',String(!scoped.length||select.options[i].disabled));
     select.value=String(i);
+    select.title=select.options[i].text;
     select.disabled=ranges.length===1;
     controls();
   }
@@ -78,8 +81,16 @@ const baselines=(()=>{
     recheck();rangeOptions();compare();
     $('currentRange').focus({preventScroll:true});
   });
+  on('onlyVersion',()=>{
+    const only=comparison.risk?.alternative;
+    if(!only)return;
+    // A version shortcut must not silently widen a selected day or week.
+    range=range.mode==='all'?{mode:'version',label:only}:{...range,only};
+    recheck();rangeOptions();compare();
+    $('currentRange').focus({preventScroll:true});
+  });
   on('useAll',()=>{
-    allConfirmed=true;
+    confirmed=true;
     compare();
     $($('currentRange').disabled?'savedA':'currentRange').focus({preventScroll:true});
   });
@@ -93,14 +104,15 @@ const baselines=(()=>{
   on('exitBaseline',exit);
   const scopeOf=(mode,label)=>mode==='half'?label:mode;
   function options(){
+    if(copies.unresolved())return [];
     const items=[];
     const mode=comparison.mode;
-    if(!savedBaseline&&scoped.length===1)
+    if(!savedBaseline&&(scoped.length===1||comparison.unsplit))
       return [{key:'all',name:modeName('all'),scope:'all',rows:scoped}];
     for(const key of savedBaseline?['B']:['B','A']){
       if(!sets[key].length)continue;
       const label=savedBaseline?range.label:groupLabels[+$(key.toLowerCase()).value];
-      const name=mode==='all'?modeName('all'):groupLabel(mode,label);
+      const name=savedBaseline?rangeName():groupLabel(mode,label);
       items.push({key,name:groupName(key)+' · '+name,scope:scopeOf(mode,label),rows:sets[key],stats:stats[key]});
     }
     if(scoped.length&&!items.some(item=>item.rows.length===scoped.length))
@@ -121,7 +133,7 @@ const baselines=(()=>{
       ${items.length?`<label class="select sourceSelect"><select id="snapshotScope" aria-label="${L('保存范围','Range to save')}"></select></label>
         <div class="saveSummary" id="saveSummary" role="status"></div>
         <button class="primary" id="saveSnapshot">${icon('download')}${synthetic?L('下载示例快照','Download demo snapshot'):L('下载基线快照','Download snapshot')}</button>`:
-        `<p>${L('当前无可保存记录，请调整项目或模型。','No calls to save. Change the project or model filter.')}</p>`}
+        `<p>${copies.unresolved()?L('请先核对疑似副本，再保存本次快照。','Review suspected copies before saving this run.'):L('当前无可保存记录，请调整项目或模型。','No calls to save. Change the project or model filter.')}</p>`}
       <section class="snapshotLoad" id="snapshotLoad">
         <h3>${L('载入历史快照','Load a saved baseline')}</h3>
         <p>${L('选择或拖入 CacheDiff 的 JSON 快照。先预览，再将它作为 A 组。','Choose or drop a CacheDiff JSON snapshot here. Preview it before using it as group A.')}</p>
@@ -137,6 +149,7 @@ const baselines=(()=>{
         const s=item.stats??=E.stats(item.rows);
         $('saveSummary').textContent=(synthetic?L('合成示例 · ','Synthetic demo · '):'')+callCount(s.n)+
           ' · '+L('单次平均 ','Mean ')+fmt(s.avg)+' tokens'+
+          (comparison.review?L('。B 的复测范围尚未确认，保存前请核对是否含旧调用。',' · B is unconfirmed. Check for older calls before saving.'):'')+
           (s.n===1?L('。仅有一条记录，汇总将显示该次用量。',' · With one call, the totals reveal its usage.'):'');
       };
       select.onchange=summarize;
@@ -218,6 +231,6 @@ const baselines=(()=>{
   }
   on('baseline',()=>show());
   on('savedA',()=>preview(savedBaseline,true));
-  return {controls,rangeOptions,resetRange,recheck,needsReview,discardPending,
-    get range(){return range},get pending(){return pending},get allConfirmed(){return allConfirmed}};
+  return {controls,rangeOptions,rangeName,resetRange,recheck,discardPending,
+    get range(){return range},get pending(){return pending},get confirmed(){return confirmed}};
 })();

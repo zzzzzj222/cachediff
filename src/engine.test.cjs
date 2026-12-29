@@ -508,3 +508,201 @@ test('本地午夜缓存跨越夏令时、自然周与跳日时仍与逐条计�
     assert.equal(r.week,week(day(r.time)));
   }
 });
+
+test('分界点不拆开同一毫秒内的调用，不能排序的批次保持为一个整体',()=>{
+  const {splitAt}=require('./engine.js');
+  const split=times=>splitAt(times.map(time=>({time})));
+  assert.equal(split([1,2,3,4]),2);
+  assert.equal(split([1,2,3,4,5]),2);
+  assert.equal(split([1,2,2,3]),1);
+  assert.equal(split([2,2,2,3]),3);
+  assert.equal(split([1,2,2,2,2]),1);
+  assert.equal(split([1,1,1]),0);
+  assert.equal(split([1]),0);
+  assert.equal(split([]),0);
+  for(let n=2;n<=80;n++){
+    for(let block=1;block<=n;block++){
+      const times=Array.from({length:n},(_,i)=>Math.floor(i/block));
+      const boundaries=times.map((v,i)=>i&&v!==times[i-1]?i:0).filter(Boolean);
+      const index=split(times);
+      const closest=boundaries.sort((i,j)=>Math.abs(n-2*i)-Math.abs(n-2*j))[0]??0;
+      assert.equal(index,closest);
+    }
+  }
+});
+
+test('仅缺消息和行 ID 的副本可人工复核，保留强标识及不同调用',()=>{
+  const strong=fixture('m',2,write(40000),{uuid:'u',requestId:'req'});
+  const weak=fixture(undefined,2,write(40000),{requestId:'req'});
+  for(const [left,right] of [[strong,weak],[weak,strong]]){
+    const r=reader();
+    r.add(left,'a.jsonl',3,0);r.add(right,'b.jsonl',5,1);
+    const data=r.finish();
+    assert.equal(data.quality.suspects.length,1);
+    const candidate=data.quality.suspects[0];
+    assert.equal(data.rows.length,2);
+    assert.equal(data.rows[candidate.index].file,left===weak?0:1);
+    assert.equal(candidate.source.file,left===strong?0:1);
+    assert.equal(data.quality.duplicates,0);
+    assert.deepEqual(unpack(pack(data)),data);
+    assert(!JSON.stringify(data).includes('req'));
+  }
+  for(const other of [
+    fixture('different',2,write(40000),{requestId:'req',uuid:'second'}),
+    fixture(undefined,2,write(40001),{requestId:'req'}),
+    fixture(undefined,2,write(40000),{requestId:'req',sessionId:'another'}),
+    fixture(undefined,2,write(40000),{requestId:'req',version:'3.1.2'}),
+    fixture(undefined,3,write(40000),{requestId:'req'}),
+    fixture(undefined,2,write(40000),{requestId:'req',isSidechain:true}),
+    fixture(undefined,2,write(40000),{requestId:'req'},{model:'other'})
+  ]){
+    const {rows,quality}=read(strong,other);
+    assert.equal(rows.length,2);
+    assert.deepEqual(quality.suspects,[]);
+  }
+  const separate=read(strong,weak,fixture(undefined,4,write(120),{requestId:'req'}));
+  assert.equal(separate.rows.length,3);
+  assert.equal(separate.quality.suspects.length,1);
+  assert.equal(read(strong,weak,weak).quality.suspects.length,1);
+  const noUuid=fixture('m',2,write(40000),{requestId:'req'});
+  assert.equal(read(noUuid,weak).quality.suspects.length,1);
+  const conflict=read(strong,weak,fixture('m',2,write(1000),{requestId:'req'}));
+  assert.equal(conflict.quality.suspects.length,0);
+  assert.equal(conflict.rows.length,1);
+});
+
+test('Windows 绝对路径仅规范化分隔符和尾斜杠，保留根与非 Windows 路径',()=>{
+  const project=(...names)=>read(...names.map((cwd,i)=>fixture('m'+i,i,write(10),{cwd})));
+  for(const forms of [
+    ['C:\\Users\\Example\\app','C:/Users/Example/app/','C:\\Users\\Example\\app\\'],
+    ['D:\\','D:/'],
+    ['\\\\server\\share\\folder','\\\\server\\share/folder\\'],
+    ['\\\\server\\share\\','\\\\server\\share']
+  ]){
+    const {rows,names}=project(...forms);
+    assert.deepEqual(names,[forms[0]]);
+    assert(rows.every(r=>r.project===1));
+    assert.equal(matchedMeans(rows.slice(0,1),rows.slice(1),names).nA,1);
+  }
+  const distinct=['C:','C:\\','D:\\','C:\\Foo','C:\\foo','/work/app','/work/app/',
+    '/mnt/c/Users/app','\\\\server1\\share','\\\\server2\\share','C:dir','C:/dir',
+    '\\\\?\\C:\\dir','\\\\?\\C:\\dir\\'];
+  assert.equal(project(...distinct).names.length,distinct.length);
+});
+
+test('两种日志后缀和目录导入对角色的推断一致，明确字段优先',()=>{
+  for(const name of ['agent-x.jsonl','AGENT-X.NDJSON','dir/subagents/agent-x.ndjson','subagents\\x.jsonl']){
+    const r=reader();
+    r.add(fixture('inferred',0,write(10)),name,1,0);
+    r.add(fixture('explicit',1,write(10),{isSidechain:false}),name,2,0);
+    r.add(fixture('agent',2,write(10),{agentId:'worker'}),name,3,0);
+    const data=r.finish();
+    assert.deepEqual(data.rows.map(v=>v.sub),[true,false,true]);
+    assert.deepEqual(data.rows.map(v=>!!v.inferred),[true,false,false]);
+    assert.deepEqual(unpack(pack(data)),data);
+    assert.equal(data.quality.inferred,1);
+  }
+});
+
+test('分批整理两种导入结果，保留批次间的会话、断点、日历和筛选顺序',async()=>{
+  const {prepare}=require('./engine.js');
+  const baseRow=read(fixture('one',0,write(25000))).rows[0];
+  const rows=Array.from({length:70001},(_,i)=>({...baseRow,time:base+1000*i,no:i+1,
+    version:i<30000?'2.0.0':'2.0.1',project:i%2+1,model:i%2?'M2':'M1'}));
+  rows[32768].afterMissing=true;
+  const payload=pack({rows,names:['one','two'],quality:{}});
+  const expected=annotate(rows);
+  for(const source of [payload,unpack(payload)]){
+    const result=await prepare(source);
+    assert.equal(result.cells,undefined);
+    assert.deepEqual(result.models,['M1','M2']);
+    assert.deepEqual(result.projects,[1,2]);
+    assert.deepEqual(result.labels.version,['2.0.0','2.0.1']);
+    assert.deepEqual(result.labels.day,[...new Set(rows.map(r=>r.day))]);
+    assert.deepEqual(result.labels.week,[...new Set(rows.map(r=>r.week))]);
+    assert.deepEqual(stats(result.rows),stats(expected));
+    for(let i=0;i<rows.length;i++){
+      const actual=result.rows[i];
+      assert.equal(actual.kind,expected[i].kind);
+      assert.equal(actual.prev?.no,expected[i].prev?.no);
+      assert.equal(actual.day,expected[i].day);
+    }
+  }
+  for(const source of [payload,unpack(payload)]){
+    const controller=new AbortController();
+    const pending=prepare(source,controller.signal);
+    controller.abort();
+    await assert.rejects(pending,{name:'AbortError'});
+  }
+});
+
+test('大列表按页取排名，与稳定全排序逐条一致，支持并列、空读取、跨页和回退',()=>{
+  const {ranked}=require('./engine.js');
+  for(const n of [0,1,35,4097,50000]){
+    const rows=Array.from({length:n},(_,i)=>({i,time:Math.floor(i/37),write:i%47,
+      peak:(i*7103)%313,read:i%11?i%19:null,n:i%5,flags:i%2}));
+    for(const k of ['write','read','time','n','flags','peak'])for(const order of [1,-1]){
+      const all=rows.slice().sort((a,b)=>{
+        if((a[k]===null)!==(b[k]===null))return a[k]===null?1:-1;
+        return order*(a[k]-b[k])||b.time-a.time;
+      });
+      const view=ranked(rows,k,order);
+      assert.equal(view.length,n);
+      for(const i of [0,8,24,16,0,Math.floor(n/2),n-1,n+1].filter(i=>i>=0))
+        assert.deepEqual(view.slice(i,i+8),all.slice(i,i+8));
+      assert.deepEqual(view.slice(0,n),all);
+    }
+    assert(rows.every((r,i)=>r.i===i));
+  }
+});
+
+test('未标明的角色不冒充明确的主会话，保留写入与可核对的同类组',()=>{
+  const data=read(fixture('unknown',0,write(2)),fixture('main',1,write(5),{isSidechain:false}),
+    fixture('other',2,write(6)));
+  const [a,b,c]=data.rows;
+  assert.equal(data.quality.unmarked,2);
+  assert.equal(stats([a,b,c]).write,13);
+  assert.equal(stats([a,b,c]).subN,0);
+  assert.equal(matchedMeans([a],[b],data.names).nA,0);
+  assert.equal(matchedMeans([a],[c],data.names).groups[0].unmarked,true);
+  assert.deepEqual(unpack(pack(data)),data);
+});
+
+test('同一消息有多种读数时，不借用其他版本的请求 ID 标记疑似副本',()=>{
+  const first=fixture('m',1,write(1),{requestId:'first'});
+  const winner=fixture('m',2,write(2),{requestId:'second'});
+  const different=fixture(undefined,2,write(2),{requestId:'first'});
+  const same=fixture(undefined,2,write(2),{requestId:'second'});
+  for(const pair of [[first,winner],[winner,first]]){
+    assert.equal(read(...pair,different).quality.suspects.length,0);
+    assert.equal(read(...pair,same).quality.suspects.length,1);
+  }
+});
+
+test('会话 ID 缺失时保留不同的行 ID，不把仅有请求号的记录强行并入',()=>{
+  const line=(uuid)=>fixture(undefined,1,write(1000),{sessionId:undefined,requestId:'req',uuid});
+  const result=read(line('one'),line('two'),line('two'),line(),line());
+  assert.equal(result.quality.duplicates,1);
+  assert.equal(result.rows.length,4);
+  assert.equal(result.quality.suspects.length,0);
+});
+test('相同消息的多个等价请求可回溯到真实的匹配行，改变文件顺序也能发现副本',()=>{
+  const first=fixture('m',1,write(120),{requestId:'first'});
+  const second=fixture('m',1,write(120),{requestId:'second'});
+  const copy=fixture(undefined,1,write(120),{requestId:'second'});
+  for(const pair of [[first,second],[second,first]]){
+    const result=read(...pair,copy);
+    assert.equal(result.quality.suspects.length,1);
+    assert.equal(result.quality.suspects[0].source.no,pair.indexOf(second)+1);
+  }
+});
+test('同一条消息有明确角色和无角色两个等价版本时，优先使用日志标明的角色',()=>{
+  const assumed=fixture('m',1,write(100));
+  const explicit=fixture('m',1,write(100),{isSidechain:false});
+  for(const pair of [[assumed,explicit],[explicit,assumed]]){
+    const result=read(...pair);
+    assert.equal(result.quality.unmarked,0);
+    assert.equal(result.rows.length,1);
+    assert.equal(result.rows[0].no,pair.indexOf(explicit)+1);
+  }
+});

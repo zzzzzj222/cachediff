@@ -1,5 +1,51 @@
 # CacheDiff 性能复测 / Browser benchmark
 
+## v0.4.0 → v0.5.0
+
+2026-12-29 · Apple Silicon Mac · Node.js 22.14.0 · Playwright 1.66.1 · Chromium 156.0.8078.4、WebKit 27.2、Firefox 162.0.1。两个版本在同一台机器上从本地文件打开，禁止联网，使用 UTC 和 1366 × 900 视口。每个版本跑三轮，第二轮颠倒顺序。各格是各操作独立的中位数，按旧版 → 新版排列，单位为毫秒。
+
+### 30 万次调用 / 300,000 calls
+
+| 浏览器 / Engine | 导入 / Import | 首次打开全部调用 / All calls | 选择项目 / Snapshot filter | 清除筛选 / Clear | 再次清除 / Repeat clear |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| Chromium | 752 → 686 | 58.4 → 9.1 | 51.2 → 29 | 71.2 → 3.1 | 68.2 → 3.1 |
+| WebKit | 746 → 641 | 50 → 15 | 55 → 45 | 73 → 7 | 66 → 7 |
+| Firefox | 979 → 926 | 88 → 17 | 97 → 43 | 103 → 4 | 104 → 3 |
+
+保存 1.0.0 为 A，选 1.1.0 为 B。在“全部调用”中按项目筛选、清除，再重复一次。每轮核对 B 的调用数按 150,000 → 75,000 → 150,000 → 75,000 → 150,000 变化，且清除后和原始版本对比的写入差额一致。缓存只保留同一批日志最近一次未筛选的 B 范围，项目或模型变更后仍要重新判断范围风险。
+
+Each version ran three times in alternating order. The table gives medians in milliseconds, old → new. The first two columns measure the original log comparison. The last three measure a saved baseline against a selected version. Each filter change checks B’s count. The final change in writes must agree with the original comparison.
+
+### 导入期间的主线程 / Main thread during import
+
+| Chromium，30 万次调用 | 旧版每轮最长任务 / Previous | 新版每轮最长任务 / New | 导入中位数 / Import |
+| --- | ---: | ---: | ---: |
+| 常速 / Normal | 150, 160, 159 | <50, <50, <50 | 752 → 686 |
+| 导入时模拟 CPU 降速 4 倍 / 4× CPU slowdown | 528, 525, 535 | 64, 74, 66 | 1084 → 908 |
+
+Chromium 通过 `PerformanceObserver` 记录导入期间启动的主线程长任务。`longestTaskMs` 的 0 表示未观测到达到 50 毫秒报告阈值的任务，表中记作 <50。`null` 表示浏览器未提供该指标。本次降速模拟只作用于导入阶段。测试没有测量操作系统总内存或真实低端设备。
+
+In Chromium, a zero in `longestTaskMs` means no task reached the 50 ms reporting threshold. Browsers without this metric return `null`. CPU throttling applies only during import. These figures describe synthetic workloads on one computer.
+
+### 常规操作与副本 / Regular comparisons and copies
+
+| 输入 / Input | 导入 / Import | 首次打开全部调用 / All calls | 翻页 / Page | 选项目 / Filter | 清除 / Clear |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| Chromium · 10 万次 / 100k | 277 → 266 | 17.9 → 4.9 | 1.4 → 1.8 | 19.8 → 13.5 | 2.8 → 3 |
+| Chromium · 30 万次 / 300k | 752 → 686 | 58.4 → 9.1 | 1.4 → 1.6 | 62 → 39.5 | 2.6 → 2.9 |
+| WebKit · 10 万次 / 100k | 203 → 209 | 17 → 9 | 4 → 4 | 24 → 23 | 6 → 8 |
+| WebKit · 30 万次 / 300k | 746 → 641 | 50 → 15 | 4 → 4 | 69 → 57 | 6 → 7 |
+| Firefox · 30 万次 / 300k | 979 → 926 | 88 → 17 | 2 → 2 | 108 → 63 | 4 → 3 |
+| Chromium · 10 万次，带请求和行 ID / 100k, full IDs | 296 → 311 | 16.7 → 5.2 | 1.4 → 1.6 | 18.9 → 12.7 | 2.6 → 2.8 |
+| Chromium · 20 万行，含完整副本 / 200k, exact copies | 499 → 483 | 17.4 → 4.5 | 1.5 → 1.5 | 19.2 → 13.2 | 2.8 → 2.9 |
+| Chromium · 20 万行，副本缺少消息 ID / 200k, stripped copies | 608 → 582 | 16.8 → 4.3 | 1.3 → 1.5 | 19.7 → 12.9 | 2.8 → 2.9 |
+
+这组测试中，10 万条带请求和行 ID 的日志在 Chromium 的导入中位数增加 15 毫秒，WebKit 的 10 万条普通日志增加 6 毫秒。只有三轮样本，不能据此判断差异是否稳定。
+
+大列表先建立索引，按访问顺序逐页取出记录。已查看的页可以直接返回。首次显示的等待缩短，连续翻页有时会多用不到一毫秒。完整副本和缺少消息 ID 的副本都应还原成 10 万次独立调用。后者仍有会话、请求和行 ID，能唯一对应原消息。仅保留请求 ID 的疑似副本走人工核对流程，未混入这项测速。
+
+Imports took 15 ms longer for 100,000 full-ID calls in Chromium and 6 ms longer for 100,000 standard calls in WebKit. Three runs cannot establish a stable difference. Large lists rank rows as pages are requested. The first page is faster and advancing a page can take a fraction of a millisecond longer. Both copy profiles contain 100,000 unique calls. Stripped copies still have unique session, request and row IDs. The benchmark excludes manual decisions on copies with weaker evidence.
+
 ## v0.3.0 → v0.4.0
 
 2026-12-29，在 Apple Silicon Mac 上用 Playwright 1.66.1 运行无头 Chromium 156.0.8078.4。应用从本地 HTML 打开，浏览器离线，视口为 1366 × 900，时区为 UTC。每组测三轮，第二轮调换新旧版顺序。以下是各操作独立的三轮中位数，单位为毫秒，每格按旧版 → 新版排列。
@@ -61,21 +107,24 @@ Use Node.js 22 or newer in the repository root. For a single build run the follo
 
 ```sh
 npm ci
-npx playwright install chromium
+npx playwright install chromium webkit firefox
 npm run build
 npm run benchmark
 ```
 
-For the latest comparison on macOS or Linux, use a checkout with the v0.3.0 tag and a current build.
+For the latest comparison on macOS or Linux, use a checkout with the v0.4.0 tag and a current build.
 
 ```sh
 baseline="$(mktemp -d)"
-git show v0.3.0:CacheDiff.html > "$baseline/v030.html"
-npm run benchmark -- "$baseline/v030.html" CacheDiff.html
-CACHEDIFF_ROWS=300000 npm run benchmark -- "$baseline/v030.html" CacheDiff.html
-CACHEDIFF_IDS=1 npm run benchmark -- "$baseline/v030.html" CacheDiff.html
-CACHEDIFF_COPIES=exact npm run benchmark -- "$baseline/v030.html" CacheDiff.html
-CACHEDIFF_COPIES=stripped npm run benchmark
+git show v0.4.0:CacheDiff.html > "$baseline/v040.html"
+npm run benchmark -- "$baseline/v040.html" CacheDiff.html
+CACHEDIFF_ROWS=300000 npm run benchmark -- "$baseline/v040.html" CacheDiff.html
+CACHEDIFF_IDS=1 npm run benchmark -- "$baseline/v040.html" CacheDiff.html
+CACHEDIFF_COPIES=exact npm run benchmark -- "$baseline/v040.html" CacheDiff.html
+CACHEDIFF_COPIES=stripped npm run benchmark -- "$baseline/v040.html" CacheDiff.html
+CACHEDIFF_ROWS=300000 CACHEDIFF_CPU=4 npm run benchmark -- "$baseline/v040.html" CacheDiff.html
+PW_ENGINE=webkit CACHEDIFF_ROWS=300000 npm run benchmark -- "$baseline/v040.html" CacheDiff.html
+PW_ENGINE=firefox CACHEDIFF_ROWS=300000 npm run benchmark -- "$baseline/v040.html" CacheDiff.html
 ```
 
 Windows PowerShell can run the same synthetic test on the current build. These settings apply to the terminal session.
@@ -86,4 +135,4 @@ npm run benchmark
 Remove-Item Env:CACHEDIFF_COPIES
 ```
 
-The script accepts local paths to trusted CacheDiff builds. Set `CHROMIUM_PATH` to choose a particular Chromium executable.
+The script accepts local paths to trusted CacheDiff builds. Set `PW_EXECUTABLE` to choose a specific executable for the selected engine. `CHROMIUM_PATH` and `WEBKIT_PATH` are also supported.

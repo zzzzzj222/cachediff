@@ -59,7 +59,7 @@ const ledger=(()=>{
   }
 
   // Cache at most one role and one selected session per live comparison group.
-  // Paging only slices the existing ordered view. Never sort the timeline in place.
+  // Each page extends the existing ranking. Never sort the timeline in place.
   function viewFor(rows,role){
     let scope=cache.get(rows);
     if(!scope || scope.role!==role){
@@ -83,15 +83,10 @@ const ledger=(()=>{
     const orders=source.orders??={};
     let view=orders[tab]?.view;
     if(!view||orders[tab].sort!==sort||orders[tab].order!==order){
-      view=source[tab].slice();
       if(sort==='time'&&tab!=='sessions'){
-        if(order===-1)view.reverse();
-      }else if(sort==='write')view.sort((a,b)=>(a.write-b.write)*order||b.time-a.time);
-      else if(sort==='read')view.sort((a,b)=>{
-        if((a.read===null)!==(b.read===null))return a.read===null?1:-1;
-        return (a.read-b.read)*order||b.time-a.time;
-      });
-      else view.sort((a,b)=>(a[sort]-b[sort])*order||b.time-a.time);
+        // Session drill-down uses this chronological array to locate an anchor.
+        view=order===-1?source[tab].slice().reverse():source[tab];
+      }else view=E.ranked(source[tab],sort,order);
       orders[tab]={view,sort,order};
     }
     return {view,counts:{marked:source.marked.length,all:source.all.length,sessions:scope.count}};
@@ -165,8 +160,8 @@ const ledger=(()=>{
     $('records').innerHTML=n?`<table class="records ${type}" data-order-by="${sort}"><thead><tr>${headers}<th><span class="sr">${L('查看详情','Details')}</span></th></tr></thead><tbody>${activeRows.map(isRank?sessionLine:callLine).join('')}</tbody></table>`:
       `<div class="empty">${empty}</div>`;
     const unit=isRank?L('个会话',n===1?'session':'sessions'):L('条',n===1?'call':'calls');
-    $('pager').innerHTML=`<span role="status">${n?`${page*size+1}–${page*size+activeRows.length} / `:''}${fmt(n)} ${unit}</span>
-      ${tab==='marked'?`<button id="rules" class="plain">${L('大额写入规则','Flag rules')}</button>`:''}
+    $('pageStatus').textContent=`${n?`${page*size+1}–${page*size+activeRows.length} / `:''}${fmt(n)} ${unit}`;
+    $('pageControls').innerHTML=`${tab==='marked'?`<button id="rules" class="plain">${L('大额写入规则','Flag rules')}</button>`:''}
       ${isRank?`<small>${L('占比按所选组别和角色计算','Share of writes within this group and role')}</small>`:''}
       ${n>size?`<button id="prev" aria-label="${L('上一页','Previous page')}" ${!page?'disabled':''}>${icon('left')}</button><button id="next" aria-label="${L('下一页','Next page')}" ${(page+1)*size>=n?'disabled':''}>${icon('right')}</button>`:''}`;
   }
@@ -212,8 +207,11 @@ const ledger=(()=>{
     if(id==='rules')guide('rules');
     if(id==='prev'||id==='next'){
       state().page+=id==='prev'?-1:1;table();
-      ($(id).disabled?$(id==='prev'?'next':'prev'):$(id)).focus({preventScroll:true});
-      $('tabs').scrollIntoView({block:'nearest'});
+      const button=$(id).disabled?$(id==='prev'?'next':'prev'):$(id);
+      button.focus({preventScroll:true});
+      // A keyboard user can continue paging without losing the focus ring.
+      // Pointer users start at the first result on the new page.
+      (e.detail===0?button:$('tabs')).scrollIntoView({block:'nearest'});
     }
   });
   return {reset,compare,showRole,showSession,relabel};

@@ -1,11 +1,15 @@
 // Browser UI benchmark using synthetic JSONL only. See README for the measurement scope.
 'use strict';
-const { chromium } = require('playwright');
+const playwright = require('playwright');
 const { mkdtempSync, appendFileSync, rmSync, statSync } = require('node:fs');
 const { tmpdir } = require('node:os');
 const { join, resolve } = require('node:path');
 const { pathToFileURL } = require('node:url');
 const { strict: assert } = require('node:assert');
+const engine=process.env.PW_ENGINE||'chromium';
+assert(['chromium','webkit','firefox'].includes(engine));
+const slowdown=Number(process.env.CACHEDIFF_CPU||1);
+assert(slowdown===1||(engine==='chromium'&&slowdown===4),'Only Chromium supports CACHEDIFF_CPU=4');
 const n=Number(process.env.CACHEDIFF_ROWS||100000);
 assert([100000,300000].includes(n),'CACHEDIFF_ROWS must be 100000 or 300000');
 const copies=process.env.CACHEDIFF_COPIES||'none';
@@ -33,11 +37,26 @@ function sample(path) {
 }
 async function run(browser,html,file) {
   const page=await browser.newPage({offline:true,viewport:{width:1366,height:900},timezoneId:'UTC'});
+  const errors=[];
+  page.on('pageerror',e=>errors.push(e.message));
   try {
     await page.goto(pathToFileURL(resolve(html)).href);
     await page.locator('#import').click();
+    const client=slowdown>1&&await page.context().newCDPSession(page);
+    if(client)await client.send('Emulation.setCPUThrottlingRate',{rate:slowdown});
     await page.evaluate(()=>{
-      window.startRead=0;
+      window.longestTaskMs=null;
+      if(PerformanceObserver.supportedEntryTypes?.includes('longtask')){
+        // Zero denotes no observed task at the 50 ms reporting threshold.
+        window.longestTaskMs=0;
+        const obs=new PerformanceObserver(list=>collect(list.getEntries()));
+        const collect=entries=>{
+          for(const e of entries)if(e.startTime>=window.startRead&&(!window.readyTime||e.startTime<window.startRead+window.readyTime))
+            window.longestTaskMs=Math.max(window.longestTaskMs,Math.round(e.duration));
+        };
+        obs.observe({type:'longtask'});
+        window.finishTiming=()=>{collect(obs.takeRecords());obs.disconnect()};
+      }
       document.querySelector('#files').addEventListener('change',()=>{window.startRead=performance.now()},{capture:true});
       const panel=document.querySelector('#panel');
       new MutationObserver(()=>{
@@ -46,8 +65,10 @@ async function run(browser,html,file) {
     });
     await page.locator('#files').setInputFiles(file);
     await page.waitForFunction(()=>window.readyTime);
+    if(client)await client.send('Emulation.setCPUThrottlingRate',{rate:1});
     assert.equal(await page.locator('[data-tab=all] span').textContent(),(n/2).toLocaleString('en-US'));
-    return await page.evaluate(n=>{
+    const result=await page.evaluate(n=>{
+      window.finishTiming?.();
       const click=sel=>{
         const btn=document.querySelector(sel), t=performance.now();
         if(!btn||btn.disabled)throw Error('Benchmark action unavailable: '+sel);
@@ -64,7 +85,7 @@ async function run(browser,html,file) {
         click('[data-tab=marked]');
         return click('[data-tab=all]');
       });
-      const filter=(index,expected)=>{
+      window.measureProject=(index,expected)=>{
         const select=document.querySelector('#project'),t=performance.now();
         select.selectedIndex=index;
         select.dispatchEvent(new Event('change',{bubbles:true}));
@@ -74,11 +95,33 @@ async function run(browser,html,file) {
         if(count!==expected.toLocaleString('en-US'))throw Error('Unexpected filter count: '+count);
         return +elapsed.toFixed(1);
       };
-      const filterMs=filter(1,n/4),clearFilterMs=filter(0,n/2);
+      const filterMs=window.measureProject(1,n/4),clearFilterMs=window.measureProject(0,n/2);
       const median=ns=>+ns.sort((a,b)=>a-b)[Math.floor(ns.length/2)].toFixed(1);
-      return {importMs:Math.round(window.readyTime),firstSortMs:+first.toFixed(1),pageMs:median(pages),
+      click('#swap'); // Restore A=1.0.0 and B=1.1.0 for the snapshot check.
+      return {importMs:Math.round(window.readyTime),longestTaskMs:window.longestTaskMs,firstSortMs:+first.toFixed(1),pageMs:median(pages),
         swapMs:median(swaps),reopenMs:median(reopen),filterMs,clearFilterMs};
     },n);
+    if(await page.locator('#currentRange').count()){
+      const q=s=>page.locator(s);
+      const expected=await q('#decomp .total').innerText();
+      await q('#baseline').click();
+      await q('#snapshotScope').selectOption('A');
+      const [download]=await Promise.all([page.waitForEvent('download'),q('#saveSnapshot').click()]);
+      await q('#snapshotFile').setInputFiles(await download.path());
+      await q('#confirmBaseline').click();
+      await q('#currentRange').selectOption({label:'1.1.0'});
+      await q('[data-tab=all]').click();
+      Object.assign(result,await page.evaluate(n=>({
+        snapshotFilterMs:window.measureProject(1,n/4),
+        snapshotClearMs:window.measureProject(0,n/2),
+        snapshotRefilterMs:window.measureProject(1,n/4),
+        snapshotRepeatClearMs:window.measureProject(0,n/2)
+      }),n));
+      assert.equal(await q('#decomp .total').innerText(),expected);
+      assert(await q('#export').isEnabled());
+    }
+    assert.deepEqual(errors,[]);
+    return result;
   } finally {await page.close()}
 }
 async function main() {
@@ -86,9 +129,10 @@ async function main() {
   const file=join(dir,'fake.jsonl');
   let browser;
   try {
-    browser=await chromium.launch({executablePath:process.env.CHROMIUM_PATH});
+    const fallback=engine==='chromium'?process.env.CHROMIUM_PATH:engine==='webkit'?process.env.WEBKIT_PATH:undefined;
+    browser=await playwright[engine].launch({executablePath:process.env.PW_EXECUTABLE||fallback});
     sample(file);
-    console.log({browser:browser.version(),calls:n,rows:copies==='none'?n:2*n,ids,copies,bytes:statSync(file).size});
+    console.log({engine,browser:browser.version(),slowdown,calls:n,rows:copies==='none'?n:2*n,ids,copies,bytes:statSync(file).size});
     const variants=process.argv.length>2?process.argv.slice(2):['CacheDiff.html'];
     for(let i=0;i<3;i++)for(const html of i%2?[...variants].reverse():variants){
       console.log(html,JSON.stringify(await run(browser,html,file)));

@@ -13,7 +13,7 @@ function detail(r,side){
   const incomplete=r.read===null||r.input===null;
   const evidence=t=>kv([
     [L('本地时间','Local time'),t.day.slice(0,4)+'/'+time(t)],
-    [L('会话','Session'),typeName(t)+' #'+t.session],
+    [L('会话','Session'),typeName(t)+' #'+t.session+(t.inferred?L('（按文件名或目录推断）',' (inferred from file or folder)'):'')],
     [L('客户端与模型','Client / model'),esc(t.version||L('未知版本','Unknown version'))+' · '+esc(t.model||L('未知模型','Unknown model'))],
     [L('缓存写入','Cache writes'),fmt(t.write)],[L('5 分钟 / 1 小时','5 min / 1 hour'),fmt(t.short)+' / '+fmt(t.long)],
     [L('期限未标明','Unspecified duration'),fmt(t.write-t.short-t.long)],[L('缓存读取','Cache reads'),fmt(t.read)],
@@ -35,11 +35,13 @@ function guide(topic){
     ['runs',L('比较同一项目的两次运行','Compare two runs'),
       L('点击“导入日志”，选择 <code>~/.claude/projects/</code> 下一个项目目录，或多选 .jsonl 文件。Windows 通常在 <code>%USERPROFILE%\\.claude\\projects\\</code>。建议包含 subagents 目录。',
         'Choose Import logs and select .jsonl files or a project folder inside <code>~/.claude/projects/</code> or <code>%USERPROFILE%\\.claude\\projects\\</code>. Include subagents when possible.'),
-      L('A 是基准，B 是对比。可按客户端版本、本地日期或周一开始的自然周分组。导入时只有一个版本和日期，就按时间顺序平分调用。筛选后缺少某组时，清除筛选或手动选择其他组别。',
-        'A is the baseline and B is the current run. Group by version, local date or week starting on Monday. A single version and day defaults to chronological halves. If filters leave one group empty, clear the filters or select another group.')],
+      L('A 是基准，B 是对比。可按版本、本地日期或周一开始的自然周分组。只有一个版本和日期时按顺序分段，同一毫秒内的调用留在同一组。筛选后缺少某组时，清除筛选或手动选择其他组别。',
+        'A is the baseline and B is the current run. Group by version, local date or week starting on Monday. A single version and day defaults to chronological halves. Tied timestamps stay together. If a group is empty, clear the filters or select another group.')],
     ['baseline',L('保存一次运行，日后复测','Save a run for later'),
-      L('打开“基线快照”，选择一个组或筛选后的全部调用，下载 JSON。下次导入新日志后打开这个文件，用作 A。快照只有汇总，无法识别重复的历史调用。请在 B 选择复测日期或版本，确定没有旧调用时再使用全部。虚线是 A 的平均值。退出基线即可恢复原来的对比。',
-        'Open Baseline, select a group or all filtered calls and download a JSON file. Next time, load it as A. Only totals are saved, so overlap cannot be detected. Choose a retest date or version for B. Use all calls only if they belong to the retest. The dashed line shows the saved mean. Remove the baseline to restore the original comparison.')],
+      L('打开“基线快照”，选择一组或筛选后的全部调用，下载 JSON。下次导入新日志后打开这个文件，用作 A。虚线是 A 的平均值，退出基线即可恢复原来的对比。',
+        'Open Baseline, select a group or all filtered calls and download a JSON file. Next time, load it as A. The dashed line shows the saved mean. Remove the baseline to restore your original comparison.'),
+      L('快照只有汇总，无法识别重复的历史调用。B 选复测当天后，如果还含旧版本，可点“仅选”保留当天的新版本。只有确认这些调用都属于复测时才使用混合范围。切换筛选后需要重新核对。',
+        'A summary cannot identify repeated calls. If the retest day includes an earlier version, choose Only to keep the new version within that day. Confirm a mixed range only if every call belongs to the retest. Check again after changing filters.')],
     ['sessions',L('定位写入集中的会话','Investigate a session'),
       L('选择“会话排行”，按写入总量、单次峰值或大额次数排序。点击会话可按时间检查本组调用，再点击任意一条核对文件与行号。明细筛选不会改变上方对比和导出范围。',
         'Select Sessions and sort by total writes, peak size or large writes. Open a session to see its timeline and select a call for its file and line. Table filters do not alter the comparison or report.')],
@@ -57,13 +59,17 @@ function guide(topic){
         'A has no individual calls to match. Check the task, model and project manually. To use Match mix, remove the baseline and import the original logs together.'):
       L('“同类对比”只保留两组共有的项目、模型与角色组合，用 A 组各组合的调用占比重新计算 B 组均值。先看两组匹配率，覆盖较少时谨慎解读。',
         'Match mix uses only shared project, model and role combinations. It applies the mix of matched A calls to B. Check coverage before drawing conclusions.'),
+      L('同类对比中，任一侧匹配不足 10 次时，先显示匹配数量。展开后可查看均值和各组合样本量。10 次只是提醒阈值，不能保证任务可比。',
+        'If fewer than 10 calls match on either side, check the sample sizes first. Expand Match mix to inspect means and counts. The threshold is a reminder. Task comparability still needs judgment.'),
       L('缓存读取占比 = 缓存读取 ÷ (缓存读取 + 缓存写入 + 新输入)。缺少任一项时隐藏该组比例。Token 计数不等同于费用，变化可能来自任务差异。',
         'Read share = reads ÷ (reads + writes + new input). Missing counts hide this ratio. Tasks can differ, and token counts do not establish charges.')],
     ['rules',L('哪些记录会被标出','Understand large writes'),
       L('大额写入指写入至少 20,000 tokens 且占全部输入至少一半。相同会话和模型下，相邻两次大额写入相隔不超过 60 秒标为连续，间隔达到 5 分钟标为长间隔。标记仅供复核，不能证明缓存过期、内容相同或多扣费。',
         'A large write is at least 20,000 tokens and at least half of total input. For the same session and model, consecutive large writes up to 60 seconds apart are paired. A pause is at least five minutes. Neither label proves expiry, repeated content or an incorrect charge.'),
       L('只统计 Claude Code 的 assistant 用量。按消息 ID 去重。缺少消息 ID 的副本仅在会话、请求和行 ID 能唯一对应时并入已知消息。优先保留有写入计数、输出更完整的记录。同优先级仍冲突的调用会排除。点击标题旁的文件数量可核对。',
-        'Only Claude Code assistant usage is counted. Messages are deduplicated by ID. A stripped copy needs a unique session, request and row ID match to join a known message. A recorded write count and more complete output take priority. Unresolved ties are excluded. Select the file count for details.')],
+        'Only Claude Code assistant usage is counted. Messages are deduplicated by ID. A stripped copy needs a unique session, request and row ID match to join a known message. A recorded write count and more complete output take priority. Unresolved ties are excluded. Select the file count for details.'),
+      L('只剩请求 ID 的记录可能是副本，也可能是另一次调用。点“核对副本”检查文件与行号，预览差额，再保留全部或排除勾选项。可随时更改本次选择，原文件保持不变。',
+        'A row with only a request ID may be a copy or a separate call. Select Review copies to compare file locations and preview totals before deciding. You can change the selection. Source files stay unchanged.')],
     ['privacy',L('哪些数据会保留','What stays on this device'),
       L('文件只在本机读取。明细可查看整批日志的前序调用。报告只保留所选范围内的调用用量和前序信息，质量计数覆盖整批文件。分享前请核对预览。刷新或关闭页面会清空日志和快照。仅手动切换的语言会被记住，已下载文件仍保留在本机。',
         'Files stay local. Details can show earlier calls from the whole import. Reports limit usage and prior calls to the selected range. Quality counts cover all files. Check the preview before sharing. Reloading clears the analysis and baseline. Only a language you select is remembered. Downloads stay on disk.')]
@@ -76,7 +82,8 @@ function guide(topic){
     return;
   }
   openPanel(L('使用说明','Guide'),sections.map(([,title,...items])=>`<h3>${title}</h3>${paragraphs(items)}`).join('')+
-    `<button class="primary" data-act="pick">${L('导入日志','Import logs')}</button>`);
+    `<button class="primary" data-act="pick">${L('导入日志','Import logs')}</button>
+    <p class="finePrint">CacheDiff v${esc(document.documentElement.dataset.version)}</p>`);
 }
 on('guide',()=>guide());on('method',()=>guide('method'));on('formula',()=>guide('formula'));
 on('dataInfo',()=>{
@@ -88,14 +95,18 @@ on('dataInfo',()=>{
     L('统计涵盖全部导入文件。关闭标签页或恢复示例会释放本次导入的数据。','Counts cover the entire import. Close this tab or restore the demo to clear imported data.');
   openPanel(isDemo?L('示例数据','Demo data'):L('本次导入','Import details'),`<p>${desc}</p>`+
     kv([[L('JSONL 文件','JSONL files'),fmt(q.files)],[L('非空行','Non-empty lines'),fmt(q.lines)],
-      [L('有效调用','Usable calls'),fmt(db.rows.length)],[L('其中输入信息不全','With partial inputs'),fmt(q.incompleteInput)],
+      [L('有效调用','Usable calls'),fmt(db.rows.length)],[L('输入信息不全','Partial inputs'),fmt(q.incompleteInput)],
       [L('缺少写入计数，已排除','Excluded missing writes'),fmt(q.missingWrite)],[L('合并的重复行','Duplicates merged'),fmt(q.duplicates)],
       [L('其中跨标识合并的副本','Copies linked to messages'),fmt(q.linked)],
+      [L('疑似副本 / 手动排除','Suspected copies / excluded'),fmt(q.suspects.length)+' / '+fmt(copies.removed)],
+      [L('按文件名或目录推断子代理','Subagents inferred from path'),fmt(q.inferred)],
+      [L('角色未标明','Unknown roles'),fmt(q.unmarked)],
       [L('不同的冲突用量','Conflicting readings'),fmt(q.conflict)],
       [L('无法裁决的调用，已排除','Unresolved calls excluded'),fmt(q.unresolved)],
       [L('归属不明的副本，已排除','Ambiguous copies excluded'),fmt(q.ambiguous)],
       [L('缺少消息及请求 ID 的行','Missing both IDs'),fmt(q.missingID)],
       [L('忽略的非用量行','Non-usage lines'),fmt(q.ignored)],[L('损坏或无效的行','Invalid lines'),fmt(q.bad)]])+
+    (copies.removed?`<p>${L('有效调用已扣除手动排除的副本，其余质量计数覆盖原始导入。','Usable calls exclude copies removed during review. Quality counts cover the original import.')}</p>`:'')+
     (examples?`<h3>${L('冲突位置（最多 5 组）','Conflicting sources (up to 5 pairs)')}</h3>
     <p>${L('同一调用的记录优先级相同，无法确认应采用哪条。当前结果已将其排除。请核对原始记录后重新导入。','Equally ranked copies disagree. These calls are excluded. Check the original records and reimport the correct files.')}</p>${examples}`:'')+
     `<p>${L('不支持导出的聊天文本、其他工具的日志或整个账单。缺失用量的记录无法计入，缺少 ID 时可能重复统计。超过 12,582,912 个 UTF-16 码元的单行会跳过。','Chat exports, other tools and bills are unsupported. Missing IDs can cause duplicate counts. Lines longer than 12,582,912 UTF-16 code units are skipped.')}</p>
@@ -166,11 +177,17 @@ function loadFiles(list){
         `Imported ${callCount(data.rows.length)} · Duplicates merged ${fmt(q.duplicates)}`));
   };
   const fail=()=>{if(token===job&&modal.open){stop();loader(L('读取失败，请检查文件是否可访问，或分批选择较小的日志。','Could not read the files. Check access or try smaller batches.'))}};
+  const prepare=data=>{
+    if(token!==job||!modal.open)return;
+    worker?.terminate();worker=null;
+    controller??=new AbortController();
+    prepareImport(data,controller.signal).then(done,fail);
+  };
   const fallback=()=>{
     if(token!==job||controller||!modal.open)return;
     worker?.terminate();worker=null;
     controller=new AbortController();
-    E.parse(sources,progress,controller.signal).then(done,fail);
+    E.parse(sources,progress,controller.signal).then(prepare,fail);
   };
   // WebKit can deny blob workers access to a disk-backed File under file://.
   if(location.protocol==='file:' && navigator.vendor==='Apple Computer, Inc.')return fallback();
@@ -190,18 +207,18 @@ function loadFiles(list){
       if(token!==job||controller||!modal.open)return;
       if(data.error)fallback();
       else if(data.n!=null)progress(data.n,data.bytes);
-      else done(E.unpack(data.payload));
+      else prepare(data.payload);
     };
     worker.onerror=e=>{e.preventDefault();if(token===job)fallback()};
     worker.postMessage(sources);
   }catch{fallback()}
   finally{if(url)URL.revokeObjectURL(url)}
 }
-function demo(){
+async function demo(){
   clearTimeout(toastTimer);$('toast').hidden=true;
   const rd=E.reader();
   sampleText().split('\n').forEach((s,i)=>rd.add(s,'cachediff-sample.jsonl',i+1,0));
-  rd.quality.files=1;start(rd.finish(),['cachediff-sample.jsonl'],true);
+  rd.quality.files=1;start(await E.prepare(rd.finish()),['cachediff-sample.jsonl'],true);
 }
 on('import',()=>loader());
 on('reset',demo);

@@ -1,7 +1,7 @@
 'use strict';
 function canReport(){
   // One standalone call can still be shared without a directional claim.
-  return !!diff||(!savedBaseline&&scoped.length===1&&comparison.mode==='half');
+  return !copies.unresolved()&&(!!diff||(!savedBaseline&&scoped.length===1&&comparison.mode==='half'));
 }
 function report(){
   if(!canReport())return '';
@@ -45,10 +45,18 @@ function report(){
     lines.push(`A is an imported summary with ${savedBaseline.projects} project group(s) and ${savedBaseline.models} known model(s).`,
       'No individual A calls or identifiers are available. Mix matching is unavailable. Check workload comparability manually.');
     if(savedBaseline.caution)lines.push('A was saved from an import with missing or conflicting records.');
-    const choice=baselines.allConfirmed?'All filtered calls explicitly confirmed':
+    const all=baselines.range.mode==='all';
+    const choice=baselines.confirmed?(all?'All filtered calls explicitly confirmed':'Selected range explicitly confirmed'):
       baselines.range.mode==='all'?'All filtered calls (default)':'Range selected manually';
     lines.push(`B range: ${choice}. Saved summaries cannot verify whether calls overlap.`);
+    if(comparison.risk.same)lines.push(`${fmt(comparison.risk.same)} of ${fmt(stats.B.n)} B calls use the same CLI as A. This does not prove overlap.`);
+    if(comparison.versions.size>1)lines.push('B includes multiple version groups.');
+    if(comparison.risk.identical)lines.push('The usage totals match the baseline. Check for repeated data.');
   }
+  if(comparison.tied)lines.push('Calls with the same timestamp at the split were kept together.');
+  if(q.suspects.length)lines.push(`Suspected copies: ${q.suspects.length}, excluded: ${copies.removed} after local review (entire import).`);
+  if(q.inferred)lines.push(`Subagent roles inferred from filenames or folders: ${q.inferred} (entire import, before manual exclusions).`);
+  if(hasUnmarked())lines.push('Unknown roles are included in main totals.'+(savedBaseline?'':' Match mix pairs them only with other unknown roles.'));
   const counts=savedBaseline?comparison.coverage:{projects:projects.size,models:models.size};
   lines.push(`${savedBaseline?'B scope':'Scope'}: ${counts.projects} project group(s), ${counts.models} known model(s). Both main and subagent calls included when available.`,
     '','| Metric | A | B |','| --- | ---: | ---: |');
@@ -90,7 +98,7 @@ function report(){
       const outside=r.prev&&!sets.A.includes(r.prev)&&!sets.B.includes(r.prev);
       const pattern=outside?'outside':r.kind;
       const gap=outside?'—':r.gap??'—',prior=outside?'—':fmt(r.prev?.write);
-      lines.push(`| ${r.sub?'subagent':'main'} | ${pattern} | ${gap} | ${prior} | ${fmt(r.write)} | ${fmt(r.read)} | ${fmt(r.short)} / ${fmt(r.long)} |`);
+      lines.push(`| ${r.sub?'subagent':r.unmarked?'unknown':'main'} | ${pattern} | ${gap} | ${prior} | ${fmt(r.write)} | ${fmt(r.read)} | ${fmt(r.short)} / ${fmt(r.long)} |`);
     }
   }
   lines.push('','## '+metric(savedBaseline?'Checks for the current import':'Checks',savedBaseline?'本次导入核对范围':'核对范围'),`Files ${q.files}, duplicate rows merged ${q.duplicates}, conflicting snapshots ${q.conflict}, missing message and request IDs ${q.missingID}, invalid ${q.bad}, ignored ${q.ignored} (entire import).`,
@@ -114,17 +122,21 @@ on('export',()=>{
     'Prior writes, gaps and related patterns are hidden for calls outside the selection. Quality counts cover the entire import. Table filters do not affect exports.');
   const range=k=>{
     const name=savedBaseline?(k==='A'?(savedBaseline.cli||modeName(savedBaseline.scope)):
-      (baselines.range.mode==='all'?modeName('all'):groupLabel(comparison.mode,baselines.range.label))):
+      baselines.rangeName()):
       groupLabel(comparison.mode,groupLabels[+$(k.toLowerCase()).value]);
     const week=comparison.mode==='week'&&(!savedBaseline||k==='B')?L('周 · ','Week · '):'';
     return `<span><strong>${k} · ${week}${esc(name)}</strong> · ${callCount(stats[k].n)}</span>`;
   };
   const filters=['project','model'].filter(id=>$(id).value).map(id=>esc($(id).selectedOptions[0].text));
   const local=filters.length?`<small>${savedBaseline?L('B 组筛选','B filters'):L('筛选','Filters')} · ${filters.join(' · ')} · ${L('仅本机可见','Local only')}</small>`:'';
-  openPanel(L('导出脱敏报告','Export redacted report'),`<div class="reportRange">${range('A')}${range('B')}${local}</div>
-    <p>${scope} ${privacy}</p>
-    <p>${L('下方是分享内容，已省略项目、路径、时间戳、会话 ID、模型名和对话。','Review the text below. Project names, paths, timestamps, session IDs, model names and conversations are omitted.')}</p>
-    <textarea id="preview" aria-label="${L('报告预览','Report preview')}" readonly spellcheck="false"></textarea>
+  openPanel(L('导出脱敏报告','Export redacted report'),`<div class="reportContent" tabindex="0" role="region" aria-label="${L('核对分享内容','Check what you share')}">
+      <div class="reportRange">${range('A')}${range('B')}${local}</div>
+      <p>${scope}</p>
+      <details><summary>${L('报告省略了哪些信息？','What stays private?')}</summary>
+        <p>${L('不含项目名、路径、时间戳、会话 ID、模型名和对话。','Project names, paths, timestamps, session IDs, model names and conversations are omitted. ')}${privacy}</p>
+      </details>
+      <textarea id="preview" aria-label="${L('报告预览','Report preview')}" readonly spellcheck="false"></textarea>
+    </div>
     <div class="actions"><button data-act="copy">${L('复制报告','Copy report')}</button><button class="primary" data-act="save">${icon('download')}${L('下载 Markdown','Download Markdown')}</button></div>`,true);
   $('preview').value=report();
 });

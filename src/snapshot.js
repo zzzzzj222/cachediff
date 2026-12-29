@@ -37,15 +37,33 @@ const Snapshot=(()=>{
       requireValid(s.write+s.input+s.read+s.output>=s.n);
     return b;
   }
-  function coverage(rows){
+  function coverage(rows,versions){
     const projects=new Set(),models=new Set();
     let version=rows[0]?.version;
     for(const r of rows){
       projects.add(r.project);
       if(r.model)models.add(r.model);
+      if(versions)versions.set(r.version,(versions.get(r.version)??0)+1);
       if(r.version!==version)version=null;
     }
     return {cli:cli(version),projects:projects.size,models:models.size};
+  }
+  // The schema has no dates or IDs. A matching CLI or aggregate is a reason
+  // to ask the user, never proof that a particular call was previously saved.
+  function review(a,b,versions,mode,multipleVersions,days){
+    const known=a.cli?.replace(/^v/,'');
+    let same=0;
+    const others=[];
+    for(const [version,n] of versions){
+      if(known&&cli(version)?.replace(/^v/,'')===known)same+=n;
+      else others.push(version);
+    }
+    const identical=['n','write','read','input','output','subN','subWrite'].every(k=>a.totals[k]===b[k]);
+    const required=!!b.n&&(versions.size>1||identical||
+      (mode==='all'&&(days>1||same>=a.totals.n))||
+      (same>0&&(multipleVersions||mode==='version')));
+    const alternative=same&&others.length===1?cli(others[0]):null;
+    return {required,identical,same,alternative};
   }
   function create(rows,stats,scope,quality){
     requireValid(!quality.mixed);
@@ -53,7 +71,7 @@ const Snapshot=(()=>{
     const totals=Object.fromEntries(fields.map(k=>[k,stats[k]]));
     requireValid(rows.length===stats.n);
     return validate({format,schema,sample:!!quality.sample,
-      caution:!!(quality.bad||quality.missingID||quality.conflict||quality.unresolved||quality.ambiguous||quality.missingWrite||quality.incompleteInput),
+      caution:!!(quality.bad||quality.missingID||quality.conflict||quality.unresolved||quality.ambiguous||quality.suspects?.length||quality.missingWrite||quality.incompleteInput),
       scope,cli,projects,models,totals});
   }
   function parse(text){
@@ -67,6 +85,6 @@ const Snapshot=(()=>{
     const inputs=s.input===null||s.read===null?null:s.input+s.read+s.write;
     return {...s,avg:s.write/s.n,topShare:s.write?s.topWrite/s.write:null,fraction:inputs?s.read/inputs:null};
   }
-  return {create,parse,stats,coverage,limit,cli};
+  return {create,parse,stats,coverage,review,limit,cli};
 })();
 if(typeof module!=='undefined')module.exports=Snapshot;

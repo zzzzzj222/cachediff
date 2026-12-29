@@ -1,33 +1,46 @@
 <!doctype html>
-<html lang="zh-CN">
+<html lang="zh-CN" data-version="0.5.0">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; worker-src blob:; img-src data:; connect-src 'none'; base-uri 'none'; form-action 'none'">
 <title data-en="CacheDiff · Claude Code cache writes">CacheDiff · Claude Code 缓存写入对比</title>
 <style>*{box-sizing:border-box}
-:root{--accent:#087667;--ink:#172a38;--muted:#566878;--line:#dce4e8;--row:#e9eef1;--paper:#fff;--bg:#f4f7f8;--pale:#e6f5f0;--btn:#cfdade;--warn:#ac4918;--soft:#f7fafb;color:var(--ink);background:var(--bg);font:15px/1.5 -apple-system,BlinkMacSystemFont,"Segoe UI","PingFang SC","Microsoft YaHei",sans-serif;font-variant-numeric:tabular-nums;scrollbar-color:#afc2c7 transparent;caret-color:var(--accent)}
+:root{
+  --ink:#172a38;--muted:#566878;--line:#dce4e8;--row:#e9eef1;--btn:#cfdade;
+  --paper:#fff;--bg:#f4f7f8;--soft:#f7fafb;
+  --accent:#087667;--accent-hover:#075e54;--accent-active:#094d47;
+  --pale:#e6f5f0;--selection:#b4e6da;--area:#27af92;
+  --baseline:#8695aa;--saved-mean:#657990;
+  --warn:#ac4918;--rise:#fff0e5;--caution:#fff6e6;--idle:#9a6d0b;
+  --tip-shadow:#15394018;--dialog-shadow:#00000024;--backdrop:#0d223c55;
+  color:var(--ink);background:var(--bg);
+  font:15px/1.5 -apple-system,BlinkMacSystemFont,"Segoe UI","PingFang SC","Microsoft YaHei",sans-serif;
+  font-variant-numeric:tabular-nums;scrollbar-color:var(--baseline) transparent;caret-color:var(--accent)
+}
 body,h1,h2,h3,p,dl,dd{margin:0}
 body:has(dialog[open]){overflow:hidden}
-::selection{background:#b4e6da;color:#0a443d}
+::selection{background:var(--selection);color:var(--accent-active)}
 [hidden]{display:none!important}
 .ic{width:17px;height:17px;flex:none;stroke:currentColor;stroke-width:1.8;fill:none;stroke-linecap:round;stroke-linejoin:round}
 .wrap{max-width:1192px;width:91%;margin:auto}
 button,select,textarea{color:inherit;font:inherit}
 button,select{cursor:pointer;background:var(--paper);font-size:14px;font-weight:500;transition:background .16s,color .16s,border-color .16s}
 button{display:inline-flex;align-items:center;justify-content:center;border:1px solid var(--btn);border-radius:8px;gap:8px;padding:0 15px;min-height:39px;white-space:nowrap}
-button:hover,select:hover{background:var(--soft);border-color:#aabfc5}
-button:active{background:#e6edf0}
+button:hover,select:hover{background:var(--soft);border-color:var(--baseline)}
+button:active{background:var(--row)}
 button:disabled{opacity:.45;cursor:default}
-button.primary{background:var(--accent);color:white;border-color:transparent;font-weight:600}
-button.primary:hover{background:#075e54}
-button.primary:active{background:#094d47}
+button.primary{background:var(--accent);color:var(--paper);border-color:transparent;font-weight:600}
+button.primary:hover{background:var(--accent-hover)}
+button.primary:active{background:var(--accent-active)}
 button.plain,button.link,th button{border:0;background:none;padding:0;min-height:32px}
 button.plain:hover,button.link:hover,th button:hover{color:var(--accent)}
 :focus-visible{outline:3px solid var(--accent);outline-offset:3px}
 header{background:var(--paper);border-bottom:1px solid var(--line)}
 .headerbar,.brand,.tools,.privacy,.top,.title,.actions,.groups,.pair,.filters,.filtersRight,.select,.plotHeading,#avgs,.legend,.legend span,.change,.avgValue,.tablebar,#tabs,.tableFilters,.pager,.panelhead,footer{display:flex;align-items:center}
-.headerbar{height:68px}
+.headerbar{min-height:68px;flex-wrap:wrap;gap:0 12px}
+.headerbar,.tools,.title,.top,.top .actions{flex-wrap:wrap}
+.tools,.title,.actions,.groups,.filtersRight,.tableFilters{min-width:0}
 .brand{font-size:22px;font-weight:710;letter-spacing:-.035em;gap:10px}
 .product{font-weight:500;font-size:14px;margin-left:20px;padding-left:19px;border-left:1px solid var(--btn);color:var(--muted)}
 .tools{margin-left:auto;gap:24px;color:var(--muted)}
@@ -39,50 +52,60 @@ header{background:var(--paper);border-bottom:1px solid var(--line)}
 .top{margin:32px 0 22px;justify-content:space-between}
 h1{font-size:27px;font-weight:670;letter-spacing:-.02em;line-height:1.35}
 .title{gap:14px}
-#dataInfo{background:#e6ecef;color:#4d6474;border:0;padding:0 7px 0 9px;min-height:26px;border-radius:6px;gap:5px;font-size:12px}
-#dataInfo:hover{color:var(--accent);background:#dcece9}
+#dataInfo{background:var(--row);color:var(--muted);border:0;padding:0 7px 0 9px;min-height:26px;border-radius:6px;gap:5px;font-size:12px}
+#dataInfo:hover{color:var(--accent);background:var(--pale)}
 #dataInfo .ic{width:14px;height:14px}
 #dataInfo .ic:last-child{width:12px}
 .actions{gap:10px}
 .analysis,.ledger{border:1px solid var(--line);background:var(--paper);border-radius:14px}
 .filters,.tablebar{justify-content:space-between;flex-wrap:wrap}
-.filters{border-bottom:1px solid var(--line);padding:16px 24px;gap:12px}
+.filters{container:filters / inline-size;border-bottom:1px solid var(--line);padding:16px 24px;gap:12px}
 .select{position:relative;min-width:0}
 .select::after{content:"";position:absolute;right:13px;top:calc(50% - 5px);width:6px;height:6px;border:solid currentColor;border-width:0 1.5px 1.5px 0;transform:rotate(45deg);pointer-events:none}
 select{appearance:none;font-size:13.5px;line-height:1.4;min-height:35px;max-width:100%;text-overflow:ellipsis;border:1px solid var(--btn);border-radius:7px;padding:0 32px 0 12px}
 .mode select{background:var(--soft)}
 .select>.ic,.select>b{position:absolute;pointer-events:none;left:11px;color:var(--muted);width:16px;height:16px}
 .select>.ic+select,.select>b+select{padding-left:34px}
-.select>b{width:18px;height:18px;text-align:center;font-size:12px;line-height:18px;background:#e8edf3;color:#52647e;border-radius:4px;left:10px}
-.select:last-child>b{color:#05665b;background:#d5f1e8}
+.select>b{width:18px;height:18px;text-align:center;font-size:12px;line-height:18px;background:var(--row);color:var(--muted);border-radius:4px;left:10px}
+.select:last-child>b{color:var(--accent-hover);background:var(--pale)}
 .pair select{font-weight:560;min-width:129px;max-width:172px}
 .groups{gap:12px}
 .pair{gap:2px}
-#swap{width:32px;color:var(--muted)}
+#swap{flex:none;width:32px;color:var(--muted)}
 #swap:hover{background:var(--soft)}
-.filtersRight,.tableFilters{gap:10px}
+.filtersRight,.tableFilters{gap:10px;flex-wrap:wrap}
 .filtersRight select{max-width:180px}
 #project,#model{min-width:125px}
 #savedGroups{min-width:0}
 #savedA{min-height:35px;max-width:235px;min-width:0;padding:0 12px 0 9px;background:var(--soft);gap:7px;font-size:13.5px}
 #savedA:hover{background:var(--pale)}
 #savedA span{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-#savedA b{flex:none;background:#e8edf3;color:#52647e;font-size:12px;line-height:18px;width:18px;border-radius:4px}
+#savedA b{flex:none;background:var(--row);color:var(--muted);font-size:12px;line-height:18px;width:18px;border-radius:4px}
 #savedA .ic{width:15px;color:var(--muted)}
-#currentRange{max-width:214px;min-width:154px;font-weight:560}
+#currentRange{max-width:268px;min-width:154px;font-weight:560}
 select:disabled{cursor:default;opacity:1;background:var(--soft);color:var(--muted)}
 .select:has(select:disabled)::after{display:none}
-#savedNote{display:flex;align-items:center;gap:10px;padding:9px 24px;font-size:13px;color:#215c54;background:#eef8f5;border-bottom:1px solid #d5eae4}
+#savedNote{display:flex;align-items:center;gap:10px;padding:9px 24px;font-size:13px;color:var(--accent-active);background:var(--pale);border-bottom:1px solid var(--line)}
 #savedNote .ic{color:var(--accent)}
 #exitBaseline{margin-left:auto;color:var(--accent);font-size:13px;gap:4px}
 #exitBaseline .ic{width:15px}
-#scopeReview{display:flex;align-items:center;flex-wrap:wrap;gap:10px 22px;border-bottom:1px solid var(--line);padding:13px 24px;background:var(--soft)}
-#scopeText{font-size:14px;line-height:1.6;flex:1 1 320px;overflow-wrap:anywhere}
+#scopeReview,#copyReview{display:flex;align-items:center;flex-wrap:wrap;gap:10px 22px;border-bottom:1px solid var(--line);padding:13px 24px;background:var(--soft)}
+#scopeText,#copySummary{font-size:14px;line-height:1.6;flex:1 1 320px;overflow-wrap:anywhere}
+#copyReview{background:var(--rise)}
+#copyDelta{background:var(--pale);padding:10px 14px;border-radius:7px;margin:12px 0;overflow-wrap:anywhere}
+#copyDelta div{display:flex;flex-wrap:wrap;gap:0 12px;justify-content:space-between;margin-top:3px}
+#copyDelta b{margin-left:auto}
+#toggleCopies{color:var(--accent);font-size:13px}
+#copyList label{display:flex;gap:12px;align-items:baseline;padding:12px 0;border-block-start:1px solid var(--line);cursor:pointer}
+#copyList input{accent-color:var(--accent);width:17px;height:17px;flex:none;margin:0;align-self:flex-start;margin-top:4px}
+#copyList span,#copyList small{display:block}
+#copyList small{color:var(--muted);font-size:13px}
+.copyPages{display:flex;gap:12px;align-items:center;justify-content:space-between;flex-wrap:wrap}
 .scopeActions{display:flex;gap:8px;flex-wrap:wrap}
 .scopeActions button{min-height:36px;font-size:13px;white-space:normal;padding:5px 12px}
-#recentDay,#resetFilters{border-color:var(--accent);color:var(--accent)}
+#recentDay,#resetFilters,#onlyVersion,#reviewCopies{border-color:var(--accent);color:var(--accent)}
 .select select[aria-invalid=true]{border-color:var(--warn)}
-#notice,[role=alert]{padding:10px 24px;background:#fff6e6;color:#86430f;font-size:13px;line-height:1.65}
+#notice,[role=alert]{padding:10px 24px;background:var(--caution);color:var(--warn);font-size:13px;line-height:1.65}
 .overview{display:grid;grid-template-columns:minmax(0,1.95fr) minmax(350px,1fr)}
 .plot,.breakdown{padding:24px 28px}
 .plot{position:relative;min-width:0}
@@ -98,31 +121,38 @@ h2{font-size:16px;font-weight:630;line-height:1.45}
 .avgValue,.total{font-size:30px;font-weight:650;letter-spacing:-.025em;line-height:1.4}
 .avgValue{gap:7px;align-items:baseline;flex-wrap:wrap}.avgValue .change{align-self:center}
 .avgValue small,.total small{letter-spacing:0;font-weight:400;font-size:14px;color:var(--muted);align-self:baseline}
-.change{color:#066857;background:var(--pale);font-size:13px;font-weight:600;border-radius:6px;letter-spacing:0;gap:1px;margin-left:6px;padding:3px 7px}
+.change{color:var(--accent-hover);background:var(--pale);font-size:13px;font-weight:600;border-radius:6px;letter-spacing:0;gap:1px;margin-left:6px;padding:3px 7px}
 .change .ic{width:14px;height:14px;stroke-width:2}
-.rise{background:#fff0e5;color:var(--warn)}
+.rise{background:var(--rise);color:var(--warn)}
 .legend{gap:16px;color:var(--muted);align-self:center;font-size:12.5px;flex-wrap:wrap}
 .legend span{gap:6px}
 .legend strong{color:var(--ink);font-weight:600;font-size:13px}
-.legend i{width:19px;border-top:2px dashed #8695aa;display:inline-block}
+.legend i{width:19px;border-top:2px dashed var(--baseline);display:inline-block}
 .legend span+span i{border-top:3px solid var(--accent)}
 #graph{position:relative;height:206px;margin-left:-6px}
 #graph text{font-size:12px;fill:var(--muted)}
-.grid{stroke:#dfe7eb;stroke-dasharray:4 4;stroke-width:1}
+.grid{stroke:var(--line);stroke-dasharray:4 4;stroke-width:1}
 #graph>svg{display:block;max-width:100%}
 #graph .hit{background:transparent;border:0;position:absolute;inset:0;cursor:crosshair;width:100%;touch-action:pan-y}
-#tip{pointer-events:none;position:absolute;background:#183543;color:white;top:2px;padding:12px 15px;font-size:12px;min-width:205px;border-radius:9px;line-height:1.9;box-shadow:0 6px 18px #15394018}
+#tip{pointer-events:none;position:absolute;background:var(--ink);color:var(--paper);top:2px;padding:12px 15px;font-size:12px;min-width:min(205px,100%);max-width:100%;overflow-wrap:anywhere;border-radius:9px;line-height:1.9;box-shadow:0 6px 18px var(--tip-shadow)}
 #tip b{float:right;margin-left:16px}
 .caption{color:var(--muted);font-size:12px;text-align:center;margin-top:12px}
 .total{font-size:26px;margin-top:8px;overflow-wrap:anywhere}
-.impact{margin:12px 0 20px;display:grid;gap:11px;font-size:13px}
-.impact div{display:grid;align-items:center;gap:12px;grid-template-columns:auto 1fr minmax(82px,auto)}
-.impact i{display:block;height:7px;border-radius:3px;background:#eff3f5;overflow:hidden}
-.impact em{display:block;height:100%;border-radius:3px;background:#879baf}
+#decomp{container:effects / inline-size}
+.impact{margin:12px 0 20px;display:grid;gap:11px 12px;align-items:center;grid-template-columns:auto minmax(0,1fr) minmax(82px,auto);font-size:13px}
+.impact div{display:contents}
+.impact>p{grid-column:1 / -1}
+.impact i{display:block;height:7px;border-radius:3px;background:var(--row);overflow:hidden}
+.impact em{display:block;height:100%;border-radius:3px;background:var(--baseline)}
 .impact>div+div em{background:var(--accent)}
 .impact strong{text-align:right;font-weight:600}
+@container effects (max-width:19em){
+  .impact{grid-template-columns:minmax(0,1fr)}
+  .impact div{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,auto);gap:4px 8px;overflow-wrap:anywhere}
+  .impact i{grid-row:2;grid-column:1 / -1}
+}
 table{border-collapse:collapse;width:100%;text-align:left;border-spacing:0}
-.metrics{border-top:1px solid var(--line);font-size:13px}
+.metrics{border-top:1px solid var(--line);font-size:13px;overflow-wrap:anywhere}
 th{font-weight:500;color:var(--muted)}
 .metrics th{font-size:12px;padding:14px 0 6px}
 .metrics td{padding:6px 0}
@@ -153,22 +183,23 @@ th{font-weight:500;color:var(--muted)}
 .matchTable small{display:block;font-size:12px;color:var(--muted)}
 .matchTable td:first-child strong,.matchTable small span{display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .matchTable td:first-child small{display:flex;gap:4px;white-space:nowrap}
-#insight{background:#eef8f5;color:#215c54;border-top:1px solid #d5eae4;display:flex;align-items:center;gap:10px;padding:9px 26px;border-radius:0 0 14px 14px;font-size:13px;line-height:1.65}
-#insight .plain{color:#06685b;font-size:13px;margin-left:auto;gap:4px}
+#insight{background:var(--pale);color:var(--accent-active);border-top:1px solid var(--line);display:flex;align-items:center;gap:10px;padding:9px 26px;border-radius:0 0 14px 14px;font-size:13px;line-height:1.65}
+#insight .plain{color:var(--accent-hover);font-size:13px;margin-left:auto;gap:4px}
 #insight .ic{color:var(--accent)}
-.ledger{margin-top:22px}
+.ledger{container:ledger / inline-size;margin-top:22px}
 .tablebar{padding:0 24px;gap:8px}.records thead{border-top:1px solid var(--line)}
-#tabs{gap:24px}
+#tabs{gap:24px;flex-wrap:wrap}
 #tabs button{min-height:62px;position:relative;padding:0;font-size:15px;background:none;border:none;font-weight:550;border-radius:0;color:var(--muted)}
 #tabs button:hover{color:var(--accent)}
 #tabs [aria-pressed=true]{color:var(--accent);font-weight:650}
 #tabs [aria-pressed=true]::after{content:'';position:absolute;bottom:-1px;height:2.5px;left:0;right:0;background:var(--accent)}
-#tabs span{border-radius:5px;background:#eef2f4;padding:1px 7px;font-size:12px}
+#tabs span{border-radius:6px;background:var(--row);padding:1px 7px;font-size:12px}
 #tabs [aria-pressed=true] span{background:var(--pale)}
 .tableFilters select{min-height:32px;font-size:13px}
 .compactSort,.narrowMeta{display:none}
-#sessionScope{display:flex;align-items:center;flex-wrap:wrap;gap:6px;padding:7px 24px;border-top:1px solid var(--line);color:#215c54;background:#eef8f5;font-size:13px}
+#sessionScope{display:flex;align-items:center;flex-wrap:wrap;gap:6px;padding:7px 24px;border-top:1px solid var(--line);color:var(--accent-active);background:var(--pale);font-size:13px}
 .records{font-size:13px}
+#records{max-width:100%;overflow-x:auto}
 .records th,.records td{padding:0 10px;height:51px;white-space:nowrap}
 .records th{background:var(--soft);height:40px;font-size:12.5px}
 .records th button{font-size:inherit;font-weight:500;gap:4px}
@@ -179,43 +210,45 @@ th{font-weight:500;color:var(--muted)}
 .records :is(th,td):nth-last-child(2),.records :is(th,td):nth-last-child(3){text-align:right}
 .records tr+tr,.records tbody{border-top:1px solid var(--row)}
 .records tbody tr{cursor:pointer}
-.records tbody tr:hover{background:#f2faf8}
+.records tbody tr:hover{background:var(--pale)}
 .records tbody tr:has([aria-current=true]){background:var(--pale)}
-.records td:last-child .ic{vertical-align:middle;color:#667c89;width:15px}
+.records td:last-child .ic{vertical-align:middle;color:var(--muted);width:15px}
 .records .number{font-weight:550}
 .records td:nth-last-child(2),.duration,.timing{color:var(--muted);font-weight:400}
 .records .link{font-size:13.5px;gap:8px}
-.records button.pair .ic,.records button.burst .ic{color:#c56129}
-.records button.idle .ic{color:#9a6d0b}
+.records button.pair .ic,.records button.burst .ic{color:var(--warn)}
+.records button.idle .ic{color:var(--idle)}
 .records .link:is(.switch,.first,.normal) .ic{color:var(--muted)}
 .sessions :is(th,td):nth-child(n+3):not(:last-child){text-align:right}
 .sessions .link .ic{color:var(--accent)}
 .share{display:flex;align-items:center;justify-content:flex-end;gap:10px;color:var(--ink)}
-.share i{width:80px;height:6px;background:var(--row);border-radius:2px;overflow:hidden}
+.share i{width:80px;height:6px;background:var(--row);border-radius:3px;overflow:hidden}
 .share b{display:block;height:100%;background:var(--accent)}
 .agent span{display:flex;align-items:center;gap:6px}
-.agent .ic{width:15px;height:15px;color:#506675}
+.agent .ic{width:15px;height:15px;color:var(--muted)}
 .agent small{color:var(--muted);font-size:12px}
 .model{max-width:165px;text-overflow:ellipsis;overflow:hidden}
 .empty{padding:35px 25px;text-align:center;color:var(--muted)}
 .pager{gap:8px;min-height:56px;border-top:1px solid var(--row);font-size:13px;color:var(--muted);padding:8px 22px}
 .pager span{margin-right:auto}
+#pageControls{display:contents}
+.pager button{scroll-margin:12px}
 .pager small{font-size:12px}
 .pager button{min-height:30px;padding:0 7px;font-size:13px}
 footer{margin:18px 0 34px;color:var(--muted);font-size:12.5px;justify-content:space-between;gap:8px;flex-wrap:wrap}
 footer .plain,.empty .plain{color:var(--accent);font-size:13px}
-dialog{border:0;padding:0;border-radius:15px;color:var(--ink);max-width:calc(100vw - 28px);width:520px;max-height:87dvh;background:var(--paper);box-shadow:0 15px 80px #00000024}
+dialog{border:0;padding:0;border-radius:15px;color:var(--ink);max-width:calc(100vw - 28px);width:520px;max-height:87dvh;background:var(--paper);box-shadow:0 15px 80px var(--dialog-shadow)}
 dialog[open]{display:flex;flex-direction:column;animation:reveal .18s ease-out}
 @keyframes reveal{from{opacity:.1;transform:translateY(6px)}}
 dialog.wide{width:660px}
-dialog::backdrop{background:#0d223c55}
+dialog::backdrop{background:var(--backdrop)}
 .panelhead{padding:17px 24px;border-bottom:1px solid var(--line);justify-content:space-between}
 .panelhead h2{font-size:18px}
 #close{width:32px}
 #close:hover{background:var(--soft)}
 #panelbody{overflow:auto;padding:24px;overflow-wrap:anywhere;line-height:1.75;font-size:14px;overscroll-behavior:contain}
 #panelbody> *+*{margin-top:15px}
-#panelbody p{color:#415968}
+#panelbody p{color:var(--muted)}
 #panelbody h3{font-size:15px}
 #panelbody h3+p{margin-top:5px}
 #panelbody [role=alert]{padding:12px}
@@ -225,9 +258,14 @@ dialog::backdrop{background:#0d223c55}
 .snapshotLoad p{margin:5px 0 14px}
 .snapshotLoad.drag{background:var(--pale);outline:2px dashed var(--accent);outline-offset:3px}
 #panelbody .finePrint{font-size:13px;color:var(--muted)}
-#panelbody .pending,#panelbody .caution{background:var(--pale);color:#215c54;padding:10px 14px;border-radius:7px}
-#panelbody .caution{color:#86430f;background:#fff6e6}
+#panelbody .pending,#panelbody .caution{background:var(--pale);color:var(--accent-active);padding:10px 14px;border-radius:7px}
+#panelbody .caution{color:var(--warn);background:var(--caution)}
 #panelbody .actions{justify-content:flex-end;flex-wrap:wrap}
+dialog.wide #panelbody{display:flex;flex-direction:column;min-height:0;padding:0}
+.reportContent{overflow-y:auto;overscroll-behavior:contain;padding:18px 24px 12px}
+.reportContent:focus-visible{outline-offset:-3px}
+.reportContent>*+*{margin-top:10px}
+dialog.wide #panelbody .actions{margin-top:0;flex:none;padding:14px 24px 18px;border-top:1px solid var(--line)}
 #panelbody textarea{font-size:13px;width:100%;resize:vertical;min-height:32vh;max-height:50vh;display:block;border:1px solid var(--line);background:var(--soft);padding:12px;border-radius:8px;font-family:ui-monospace,monospace}
 .reportRange{display:flex;gap:6px 18px;flex-wrap:wrap;padding-bottom:12px;border-bottom:1px solid var(--line)}
 .reportRange span{min-width:0}
@@ -235,7 +273,7 @@ dialog::backdrop{background:#0d223c55}
 .logPaths{display:grid;grid-template-columns:auto 1fr;gap:5px 12px;align-items:baseline;font-size:13px;color:var(--muted)}
 .logPaths code{color:var(--ink);user-select:all;justify-self:start}
 code{font:13px ui-monospace,monospace;background:var(--bg);padding:2px 4px}
-#drop{display:grid;justify-items:center;gap:14px;padding:28px 8px;border:1px dashed #8ca3aa;border-radius:12px;background:var(--soft)}
+#drop{display:grid;justify-items:center;gap:14px;padding:28px 8px;border:1px dashed var(--baseline);border-radius:14px;background:var(--soft)}
 #drop>.ic{width:26px;height:26px;color:var(--accent)}
 #drop.drag{background:var(--pale)}
 #drop>*{pointer-events:none}
@@ -245,7 +283,7 @@ dt{color:var(--muted);flex:none}
 dd{text-align:right;min-width:0}
 summary{cursor:pointer;color:var(--accent)}
 progress{width:100%;accent-color:var(--accent)}
-#toast{position:fixed;left:50%;transform:translateX(-50%);bottom:24px;max-width:90vw;border-radius:9px;background:var(--ink);color:white;padding:12px 18px;font-size:14px}
+#toast{position:fixed;left:50%;transform:translateX(-50%);bottom:24px;max-width:90vw;border-radius:9px;background:var(--ink);color:var(--paper);padding:12px 18px;font-size:14px}
 @media(max-width:1130px){
   .mixCoverage{flex-basis:100%;margin-left:0}
 .wrap{width:94%}
@@ -260,7 +298,7 @@ progress{width:100%;accent-color:var(--accent)}
 }
 @media(max-width:905px){
 .filters{padding:13px 18px}
-.filtersRight{flex:1}
+.filtersRight{flex:1 1 250px}
 .filtersRight label{flex:1}
 .filtersRight select{width:100%;max-width:none}
 .groups{gap:7px}
@@ -269,7 +307,7 @@ progress{width:100%;accent-color:var(--accent)}
 .pair select{min-width:114px}
 #project,#model{min-width:118px}
 .overview{grid-template-columns:minmax(0,1fr) 310px}
-.impact div{gap:8px}
+.impact{column-gap:8px}
 .calls :is(th,td):nth-child(5){display:none}
 .sessions :is(td,th){padding-inline:6px}
 .sessions :is(td,th):first-child{padding-left:16px}
@@ -288,8 +326,9 @@ html:lang(en) .tableFilters select{padding-right:23px}
 html:lang(en) .tableFilters .select:after{right:9px}
 }
 @media(max-width:760px){
-#scopeReview,#notice{padding:11px 15px}
-.scopeActions button{min-height:40px}
+#scopeReview,#copyReview,#notice{padding:11px 15px}
+.scopeActions button,#reviewCopies{min-height:40px}
+.scopeActions button{flex:auto}
 #match{gap:4px 10px}
 #savedA,#savedGroups label{flex:1;width:100%;max-width:none}
 #currentRange{width:100%;max-width:none;min-width:0}
@@ -302,23 +341,22 @@ html:lang(en) .tableFilters .select:after{right:9px}
 #insight>.ic{margin-top:2px}
 #insight .plain{grid-column:2;justify-self:start;margin:0}
 .wrap{width:calc(100% - 32px)}
-.headerbar{height:58px}
+.headerbar{min-height:58px}
 .product{display:none}
-.brand{font-size:19px;gap:8px}
+.brand{font-size:18px;gap:8px}
 .brand>svg{width:29px;height:29px}
 .tools{gap:14px}
 .privacy{font-size:12px}
 .top{margin:22px 0 16px;align-items:flex-start;gap:15px;flex-wrap:wrap}
 h1{font-size:23px}
 .title{gap:10px}
-.groups,.pair,.pair label,.filtersRight{flex:1}
+.groups,.pair,.pair label,.filtersRight{flex:1 1 250px}
 .groups,.filtersRight{width:100%;flex-basis:100%}
 .pair select,#project,#model{width:100%;min-width:0;max-width:none}
 .mode{flex:none}
 .mode select{padding-left:9px;padding-right:28px}
 .pair select{font-size:12px;padding-right:23px}
 .pair .select:after{right:9px}
-#swap{width:26px}
 .filters{padding:14px;gap:10px}
 .overview{display:block}
 .plot,.breakdown,#matched{padding:18px}
@@ -328,12 +366,22 @@ h1{font-size:23px}
 .metrics td{padding:5px 0}
 .impact{margin:10px 0 18px}
 .total{font-size:23px}
+.top .actions button{padding-inline:12px}
+.caption{font-size:12px}
+.matchTable tr>:first-child{width:33%}
+.matchTable td,.matchTable th{font-size:12px;padding-right:5px}
+.matchTable tr>:last-child{padding-right:0}
+.legend{gap:12px}
+.legend span,.plotHeading{min-width:0;white-space:normal;overflow-wrap:anywhere;flex-wrap:wrap}
+}
+/* The list also reflows on wide screens when only the text is enlarged. */
+@container ledger (max-width:50em){
 #tabs{gap:16px;max-width:100%;flex-wrap:wrap}
 #tabs button{font-size:14px;min-height:49px;gap:5px}
 #tabs span{padding:1px 5px}
 .tablebar{padding:0 14px 12px;gap:12px;flex-direction:column;align-items:flex-start}
 .tableFilters{gap:6px;width:100%}
-.tableFilters .select,.tableFilters select{flex:1}
+.tableFilters .select,.tableFilters select{flex:1;min-width:0}
 .tableFilters select{font-size:12px;padding-left:9px;padding-right:23px;width:100%;min-height:35px}
 .tableFilters .select:after{right:9px}
 .tableFilters .ic+select{padding-left:9px}
@@ -342,10 +390,6 @@ h1{font-size:23px}
 #sessionScope{padding:7px 14px}
 .pager{padding:8px 14px;flex-wrap:wrap}
 .pager small{order:1;flex-basis:100%}
-.matchTable tr>:first-child{width:33%}
-.matchTable td,.matchTable th{font-size:12px;padding-right:5px}
-.matchTable tr>:last-child{padding-right:0}
-.legend{gap:12px}
 .records thead{display:none}
 .records,.records tbody{display:block;border:0}.records tbody{border-top:1px solid var(--line)}
 .records tr{padding:13px 16px;display:grid;grid-template-columns:minmax(0,1fr) auto 15px;gap:4px 10px;align-items:center}
@@ -353,6 +397,9 @@ h1{font-size:23px}
 .records tr :is(td,td:first-child,td:last-child),html:lang(en) .records tr :is(td,td:first-child,td:last-child){padding:0;height:auto;width:auto}
 .records tr td:is(:first-child,:nth-child(2),:nth-child(3),:nth-child(6),:last-child){display:block}
 .records td:first-child{grid-area:1 / 1}
+.records td,.records .link,.agent span,.tablebar button{min-width:0;white-space:normal;overflow-wrap:anywhere}
+.agent span{flex-wrap:wrap}
+.records .link{max-width:100%;white-space:normal;text-align:left}
 .records td:nth-child(2){grid-area:2 / 1;font-size:12px}
 .records td:nth-child(3){grid-area:2 / 2;font-size:12px;color:var(--muted)}
 .records td.number{max-width:36vw;white-space:normal;overflow-wrap:anywhere;text-align:right}
@@ -375,25 +422,28 @@ html:lang(en) .sessions tr td:nth-child(4)::before{content:'Large '}
 html:lang(en) .sessions tr td:nth-child(4)::after{content:''}
 html:lang(en) .sessions tr td:nth-child(5)::before{content:'Peak '}
 html:lang(en) .calls[data-order-by=read] tr td:nth-child(7)::after{content:' read'}
+.records td:nth-child(2){white-space:normal}
 html:lang(en) .records .link{white-space:normal;text-align:left}
-html:lang(en) .tableFilters{display:grid;grid-template-columns:1fr 1fr}
+html:lang(en) .tableFilters{display:grid;grid-template-columns:repeat(2,minmax(0,1fr))}
 html:lang(en) .tableFilters .compactSort{grid-column:1 / -1}
 html:lang(en) .tableFilters .compactSort select{background:var(--soft)}
 html:lang(en) .tableFilters .compactSort::before{content:'Sort by';position:absolute;left:10px;font-size:12px;pointer-events:none;color:var(--muted)}
 html:lang(en) .tableFilters .compactSort select{padding-left:62px}
-.top .actions button{padding-inline:12px}
-.caption{font-size:12px}
+
 }
 @media(max-width:590px){
 .logPaths{grid-template-columns:1fr;gap:2px}
 .logPaths code+span{margin-top:5px}
 .top .actions{width:100%;gap:6px}
-.top .actions button{flex:1;padding-inline:6px;gap:5px;font-size:13px;min-height:42px}
+.top .actions button{flex:1 1 6em;padding-inline:6px;gap:5px;font-size:13px;min-height:42px}
 .top .actions .ic{width:16px}
 .sourceSelect select{font-size:16px}
 #panelbody .actions{gap:8px}
 #panelbody .actions button{padding-inline:11px}
-.pair .select>b{left:6px;font-size:11px;width:15px}
+.reportContent{padding:14px 16px}
+dialog.wide #panelbody .actions{padding:12px 16px}
+dialog.wide #panelbody .actions button{min-height:42px}
+.pair .select>b{left:6px;font-size:12px;width:15px}
 .pair .select>b+select{padding-left:24px}
 #panelbody,.panelhead{padding:16px}
 #avgs{gap:10px}
@@ -411,17 +461,16 @@ html:lang(en) .groups:has(#mode option[value=half]:checked) .pair{flex-basis:100
 .filters{padding:12px}
 .mode select{font-size:12px}
 .groups{gap:5px}
-#swap{width:28px}
 #savedGroups{flex-direction:column;align-items:stretch}
 #savedA{justify-content:flex-start}
-.legend{font-size:11px;gap:9px}
+.legend{font-size:12px;gap:9px}
 .legend strong{font-size:12px}
 .legend span{gap:4px}
 .legend i{width:13px}
-#dataInfo{font-size:11.5px}
+#dataInfo{font-size:12px}
 #tabs{gap:10px}
 #tabs button{font-size:13px;gap:3px}
-#tabs span{font-size:11.5px;padding:1px 3px}
+#tabs span{font-size:12px;padding:1px 3px}
 .records tr{padding:12px;gap:4px 6px}
 .records .link{font-size:13px;white-space:normal;text-align:left;gap:4px}
 .records tr td:nth-child(2){white-space:normal}
@@ -459,6 +508,25 @@ html:lang(en) .legend{flex-direction:column;align-items:flex-start;gap:3px}
 #tabs span{background:transparent;color:inherit;padding:0}
 .records tr td.number{max-width:41vw}
 .sessions .callCount{white-space:normal}
+}
+@container filters (max-width: 17em){
+  .groups,.filtersRight,.pair{flex-direction:column;align-items:stretch;gap:8px}
+  .mode,.mode select,.pair,.pair .select,.filtersRight .select{width:100%}
+  .filtersRight,.groups,.pair,.pair .select{flex:auto}
+  #swap{align-self:center;transform:rotate(90deg)}
+  #currentRange{min-width:0;max-width:none;width:100%}
+}
+@media(forced-colors:active){
+  .impact i,.share i{outline:1px solid CanvasText;background:Canvas}
+  .impact em,.impact>div+div em,.share b{forced-color-adjust:none;background:CanvasText}
+  #graph .area{display:none}
+  #graph .curve,#graph .savedLine{stroke:CanvasText}
+  #graph circle{fill:CanvasText;stroke:Canvas}
+  #graph .grid{stroke:CanvasText;opacity:.32}
+  #graph text{fill:CanvasText}
+  #cursor path{stroke:CanvasText}
+  #tip,dialog{border:1px solid CanvasText}
+  #tabs [aria-pressed=true]{text-decoration:underline;text-underline-offset:4px}
 }
 @media(prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
 </style>
@@ -510,11 +578,16 @@ html:lang(en) .legend{flex-direction:column;align-items:flex-start;gap:3px}
       <i data-i="info"></i><span id="savedSummary"></span>
       <button class="plain" id="exitBaseline" data-en="Remove baseline"><i data-i="close"></i>退出基线</button>
     </div>
+    <div id="copyReview" hidden>
+      <div id="copySummary" role="status"></div>
+      <button id="reviewCopies" aria-describedby="copySummary"></button>
+    </div>
     <div id="scopeReview" hidden>
       <div id="scopeText" role="status"></div>
       <div class="scopeActions">
         <button id="resetFilters" data-en="Clear filters" hidden>清除筛选</button>
         <button id="recentDay" hidden></button>
+        <button id="onlyVersion" hidden></button>
         <button id="useAll" hidden></button>
       </div>
     </div>
@@ -553,7 +626,7 @@ html:lang(en) .legend{flex-direction:column;align-items:flex-start;gap:3px}
     </div>
     <div id="sessionScope" hidden></div>
     <div id="records"></div>
-    <div class="pager" id="pager"></div>
+    <div class="pager" id="pager"><span id="pageStatus" role="status" aria-atomic="true"></span><div id="pageControls"></div></div>
   </section>
   <footer data-en="Local token counts cannot establish subscription usage or charges.">Token 用量取自本地日志，无法据此推算订阅额度或实际账单。<button id="reset" class="plain" hidden data-en="Clear logs and restore demo">清除导入，恢复示例</button></footer>
 </main>
@@ -572,6 +645,28 @@ const CacheEngine = (() => {
   const earliest=Date.UTC(1000,0,2),latest=Date.UTC(9999,11,31);
   const identity = v => typeof v === 'string' ? v.trim() : '';
   const str = v => identity(v).slice(0,600);
+  // A working directory is a grouping key, never a path to open. Preserve
+  // case, POSIX names, drive-relative paths and Windows device namespaces.
+  function projectKey(path){
+    const drive=/^[a-z]:[\\/]/i.test(path);
+    if(!drive&&!/^\\\\(?![?.][\\/])[^\\/]+[\\/][^\\/]+/.test(path))return path;
+    const normalized=path.replaceAll('/','\\');
+    let end=normalized.length;
+    while(end>(drive?3:0)&&normalized[end-1]==='\\')end--;
+    return normalized.slice(0,end);
+  }
+  // Keep timestamp ties together. If two boundaries are equally close,
+  // give the extra calls to the later group. Zero means no valid split.
+  function splitAt(rows){
+    const n=rows.length,mid=Math.floor(n/2);
+    if(!mid||rows[mid-1].time!==rows[mid].time)return mid;
+    const t=rows[mid].time;
+    let left=mid-1,right=mid+1;
+    while(left&&rows[left-1].time===t)left--;
+    while(right<n&&rows[right].time===t)right++;
+    if(right===n)return left;
+    return !left||left+right<n?right:left;
+  }
   const day = t => {
     const d = new Date(t);
     return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0');
@@ -585,10 +680,11 @@ const CacheEngine = (() => {
   }
   function reader(){
     const unique = new Map(), projects = new Map(), sessions = new Map();
-    const sources=[], pending=[], variants=new Map();
+    const sources=[], pending=[], variants=new Map(), names=[];
+    const weakRequests=new Set();
     let sampleType;
     const quality = {files:0, lines:0, ignored:0, bad:0, duplicates:0, missingID:0, conflict:0,
-      linked:0, ambiguous:0, unresolved:0, examples:[], missingWrite:0, incompleteInput:0};
+      linked:0, ambiguous:0, unresolved:0, examples:[], suspects:[], inferred:0, unmarked:0, missingWrite:0, incompleteInput:0};
     const index = (map,key) => {
       if (!map.has(key)) map.set(key, map.size + 1);
       return map.get(key);
@@ -621,6 +717,11 @@ const CacheEngine = (() => {
         unique.set(key,rec);
         if(info)info.tie=null;
       }else if(tie)info.tie=rec;
+      else if(!rank&&(prev.unmarked||prev.inferred)&&!rec.unmarked&&!rec.inferred){
+        // The readings agree. Prefer an explicit role without erasing a
+        // different, equally ranked conflict seen earlier for this message.
+        unique.set(key,rec);
+      }
     }
     function add(line, name, no, file) {
       if (!line.trim()) return;
@@ -653,27 +754,40 @@ const CacheEngine = (() => {
         if(sampleType!==sample)quality.mixed=true;
         if(sample)quality.sample=true;
       }
-      const sub = !!(o.isSidechain===true || str(o.agentId) || /(^|[\\/])subagents[\\/]|(^|[\\/])agent-[^\\/]+\.jsonl$/i.test(name));
+      const agent=identity(o.agentId);
+      const inferred=!agent&&typeof o.isSidechain!=='boolean'&&
+        /(^|[\\/])subagents[\\/]|(^|[\\/])agent-[^\\/]+\.(?:jsonl|ndjson)$/i.test(name);
+      const sub=!!agent||o.isSidechain===true||inferred;
       const id=identity(msg.id), request=identity(o.requestId), uuid=identity(o.uuid), sid=identity(o.sessionId);
       if (!id&&!request) quality.missingID++;
       // Numeric fallback IDs cannot collide with a literal session or agent string.
-      const session = index(sessions,JSON.stringify([sid||file, sub ? identity(o.agentId)||file : null]));
-      const project = index(projects,str(o.cwd));
+      const session = index(sessions,JSON.stringify([sid||file,sub?agent||file:null]));
+      const cwd=identity(o.cwd),project=index(projects,projectKey(cwd));
+      if(project>names.length)names.push(cwd);
       const rec = {time,project,session,sub,file,no,version:str(o.version),model:str(msg.model),
         input,output,read,write,short,long};
+      if(inferred)rec.inferred=true;
+      if(!sub&&typeof o.isSidechain!=='boolean')rec.unmarked=true;
       // A request may yield several messages. Only connect a stripped copy
       // to a message when the full session/request/row tuple has one owner.
       if(id){
         const key='m:'+id;
-        if(sid&&request&&uuid)sources.push({sid,request,uuid,key});
+        if(sid&&request)sources.push({sid,request,uuid,key,agent,rec});
         merge(key,rec);
       }else if(sid&&request&&uuid){
         pending.push({sid,request,uuid,rec});
+      }else if(sid&&request){
+        weakRequests.add(request);
+        merge(requestKey(sid,request,agent,rec),rec);
       }else{
-        const key=request?'r:'+JSON.stringify([sid,request]):uuid?'u:'+JSON.stringify([sid,uuid]):'l:'+file+':'+no;
+        const key=uuid?'u:'+JSON.stringify([sid,uuid]):'l:'+file+':'+no;
         merge(key,rec);
       }
     }
+    // One request can produce several messages. Without a row UUID this
+    // signature suggests a copy, but cannot identify the message by itself.
+    const requestKey=(sid,request,agent,r)=>'r:'+JSON.stringify([sid,request,agent,r.time,
+      r.project,r.version,r.model,r.sub,r.unmarked,r.input,r.output,r.write,r.read,r.short,r.long]);
     function linkCopies(){
       // Usually every message has an ID. Only build a secondary index for
       // row IDs actually seen in a stripped copy, regardless of file order.
@@ -693,7 +807,6 @@ const CacheEngine = (() => {
     }
     function finish(){
       if(pending.length)linkCopies();
-      sources.length=pending.length=0;
       const location=r=>({file:r.file,no:r.no,write:r.write});
       for(const [key,info] of variants){
         if(!info.tie)continue;
@@ -702,8 +815,21 @@ const CacheEngine = (() => {
         if(quality.examples.length<5)quality.examples.push([location(best),location(info.tie)]);
         best.unresolved=true;
       }
+      if(weakRequests.size){
+        for(const {sid,request,agent,key,rec} of sources){
+          if(!weakRequests.has(request))continue;
+          const original=unique.get(key);
+          // Never pair a losing variant's request ID with the winner's usage.
+          if(original.unresolved||original.write===null)continue;
+          const signature=requestKey(sid,request,agent,rec);
+          if(rec!==original&&signature!==requestKey(sid,request,agent,original))continue;
+          const weak=unique.get(signature);
+          if(weak&&!weak.suspectedOf)weak.suspectedOf=location(rec);
+        }
+      }
+      sources.length=pending.length=0;
       const rows = Array.from(unique.values()).sort((a,b)=>a.time-b.time||a.file-b.file||a.no-b.no);
-      const names = Array.from(projects.keys()), interrupted=new Set();
+      const interrupted=new Set();
       // Do not count a missing meter as a zero or join two large writes across it.
       // Exclude only after deduplication so a complete snapshot can rescue a call.
       let kept=0;
@@ -712,6 +838,12 @@ const CacheEngine = (() => {
         if(r.unresolved||r.write===null){interrupted.add(r.session);continue}
         if(interrupted.delete(r.session))r.afterMissing=true;
         if(r.input===null || r.read===null)quality.incompleteInput++;
+        if(r.inferred)quality.inferred++;
+        if(r.unmarked)quality.unmarked++;
+        if(r.suspectedOf){
+          quality.suspects.push({index:kept,source:r.suspectedOf});
+          delete r.suspectedOf;
+        }
         rows[kept++]=r;
       }
       quality.missingWrite=rows.length-kept-quality.unresolved;
@@ -763,7 +895,7 @@ const CacheEngine = (() => {
           const now=performance.now();
           if(now-lastProgress>=80){progress(f,bytes);lastProgress=now}
           if(signal && now-lastYield>=16){
-            await new Promise(resolve=>setTimeout(resolve,0));
+            await yieldToUI(signal);
             lastYield=performance.now();
           }
           signal?.throwIfAborted();
@@ -780,10 +912,10 @@ const CacheEngine = (() => {
     signal?.throwIfAborted();
     return source.finish();
   }
-  function annotate(rows) {
-    const prior = new Map();
+  function annotate(rows,start=0,end=rows.length,prior=new Map()) {
     let today, monday, first, next;
-    for(const r of rows){
+    for(let i=start;i<end;i++){
+      const r=rows[i];
       // Rows normally arrive in time order. Use the next local midnight,
       // since a day that crosses a clock change can be 23 or 25 hours long.
       if(!(r.time>=first&&r.time<next)){
@@ -817,6 +949,7 @@ const CacheEngine = (() => {
       s.output=r.output===null||s.output===null?null:s.output+r.output;
       s.read=r.read===null||s.read===null?null:s.read+r.read;
       if (r.sub){s.subWrite+=r.write;s.subN++}
+      if (r.unmarked)s.unmarked=(s.unmarked||0)+1;
       if (r.large) s.flags++;
     }
     s.sessions=sessions.size;
@@ -846,6 +979,44 @@ const CacheEngine = (() => {
     }
     return out;
   }
+  // A page needs only a sorted prefix. Build a heap of indices in linear
+  // time, keeping emitted indices at the other end for backwards paging.
+  // The original index breaks ties in the same order as stable Array.sort.
+  function ranked(rows,sort,order){
+    const n=rows.length;
+    function compare(a,b){
+      const x=a[sort],y=b[sort];
+      if((x===null)!==(y===null))return x===null?1:-1;
+      return (x-y)*order||b.time-a.time;
+    }
+    if(n<=4096)return rows.slice().sort(compare);
+    const heap=new Uint32Array(n);
+    let remaining=n;
+    const before=(i,j)=>(compare(rows[i],rows[j])||i-j)<0;
+    function sift(i,value){
+      for(let child=2*i+1;child<remaining;child=2*i+1){
+        if(child+1<remaining&&before(heap[child+1],heap[child]))child++;
+        if(!before(heap[child],value))break;
+        heap[i]=heap[child];i=child;
+      }
+      heap[i]=value;
+    }
+    for(let i=0;i<n;i++)heap[i]=i;
+    for(let i=Math.floor(n/2)-1;i>=0;i--)sift(i,i);
+    function slice(start,end){
+      const limit=Math.min(n,end);
+      while(remaining>n-limit){
+        const first=heap[0];
+        remaining--;
+        if(remaining)sift(0,heap[remaining]);
+        heap[remaining]=first;
+      }
+      const page=[];
+      for(let i=start;i<limit;i++)page.push(rows[heap[n-1-i]]);
+      return page;
+    }
+    return {length:n,slice};
+  }
   // Keep this independent of the selected page and sort direction.
   function sessionStats(rows){
     const bySession=new Map();
@@ -854,8 +1025,10 @@ const CacheEngine = (() => {
       let s=bySession.get(r.session);
       if(!s){
         s={session:r.session,sub:r.sub,time:r.time,n:0,flags:0,write:0,peak:0};
+        if(r.unmarked)s.unmarked=true;
         bySession.set(r.session,s);
       }
+      if(s.unmarked&&!r.unmarked)delete s.unmarked;
       s.time=r.time;
       s.n++;
       s.write+=r.write;
@@ -868,28 +1041,28 @@ const CacheEngine = (() => {
     return groups;
   }
 
+  // Only immutable selected groups are cached by the app. Swapping them
+  // reuses the counts but always recomputes weights from the new A.
+  function mix(rows,names,cache){
+    if(cache?.has(rows))return cache.get(rows);
+    const byRole=new Map();
+    for(const r of rows){
+      if(!names[r.project-1]||!r.model)continue;
+      const key=r.project*3+(r.unmarked?2:Number(r.sub));
+      let models=byRole.get(key);
+      if(!models){models=new Map();byRole.set(key,models)}
+      let cell=models.get(r.model);
+      if(!cell){cell={n:0,write:0};models.set(r.model,cell)}
+      cell.n++;
+      cell.write+=r.write;
+    }
+    cache?.set(rows,byRole);
+    return byRole;
+  }
   // Compare like-for-like means under A's observed project/model/role mix.
   // Missing identities and combinations present on only one side carry no weight.
   function matchedMeans(a,b,names,cache){
-    // Only immutable selected groups are cached by the app. Swapping them
-    // reuses the counts but always recomputes weights from the new A.
-    function mix(rows){
-      if(cache?.has(rows))return cache.get(rows);
-      const byRole=new Map();
-      for(const r of rows){
-        if(!names[r.project-1]||!r.model)continue;
-        const key=r.project*2+Number(r.sub);
-        let models=byRole.get(key);
-        if(!models){models=new Map();byRole.set(key,models)}
-        let cell=models.get(r.model);
-        if(!cell){cell={n:0,write:0};models.set(r.model,cell)}
-        cell.n++;
-        cell.write+=r.write;
-      }
-      cache?.set(rows,byRole);
-      return byRole;
-    }
-    const left=mix(a),right=mix(b),groups=[];
+    const left=mix(a,names,cache),right=mix(b,names,cache),groups=[];
     let nA=0,nB=0,writeA=0,weightedB=0;
     for(const [key,models] of left){
       const other=right.get(key);
@@ -900,7 +1073,7 @@ const CacheEngine = (() => {
         nA+=x.n;nB+=y.n;
         writeA+=x.write;
         weightedB+=y.write/y.n*x.n;
-        groups.push({project:Math.floor(key/2),sub:!!(key%2),model,
+        groups.push({project:Math.floor(key/3),sub:key%3===1,unmarked:key%3===2,model,
           a:{...x,avg:x.write/x.n},b:{...y,avg:y.write/y.n}});
       }
     }
@@ -929,26 +1102,69 @@ const CacheEngine = (() => {
       cells[i++]=code(r.version);cells[i++]=code(r.model);
       cells[i++]=r.input??-1;cells[i++]=r.output??-1;cells[i++]=r.read??-1;
       cells[i++]=r.write;cells[i++]=r.short;cells[i++]=r.long;
-      cells[i++]=r.afterMissing?1:0;
+      cells[i++]=(r.afterMissing?1:0)|(r.inferred?2:0)|(r.unmarked?4:0);
     }
     return {cells,text,names,quality};
   }
-  function unpack({cells,text,names,quality}){
-    const rows=new Array(cells.length/width);
+  function unpackRows({cells,text},rows,start,end){
     const optional=x=>x===-1?null:x;
-    let i=0;
-    for(let row=0;row<rows.length;row++){
+    let i=start*width;
+    for(let row=start;row<end;row++){
       const r={time:cells[i++],project:Math.trunc(cells[i++]),session:Math.trunc(cells[i++]),
         sub:!!cells[i++],file:Math.trunc(cells[i++]),no:Math.trunc(cells[i++]),
         version:text[cells[i++]],model:text[cells[i++]],
         input:optional(cells[i++]),output:optional(cells[i++]),read:optional(cells[i++]),
         write:Math.trunc(cells[i++]),short:Math.trunc(cells[i++]),long:Math.trunc(cells[i++])};
-      if(cells[i++])r.afterMissing=true;
+      const flags=cells[i++];
+      if(flags&1)r.afterMissing=true;
+      if(flags&2)r.inferred=true;
+      if(flags&4)r.unmarked=true;
       rows[row]=r;
     }
-    return {rows,names,quality};
   }
-  return {pack,unpack,day,week,reader,parse,annotate,stats,breakdown,bins,sessionStats,matchedMeans};
+  function unpack(payload){
+    const rows=new Array(payload.cells.length/width);
+    unpackRows(payload,rows,0,rows.length);
+    return {rows,names:payload.names,quality:payload.quality};
+  }
+  // Give input and paint a turn between batches. Do not replace a working
+  // analysis until unpacking, session linking and indexing all complete.
+  async function yieldToUI(signal){
+    if(globalThis.scheduler?.yield)await globalThis.scheduler.yield();
+    // WebKit can delay nested zero-timeout callbacks by several milliseconds.
+    // A local message yields a task boundary without the timer delay.
+    else await new Promise(resolve=>{
+      const {port1,port2}=new MessageChannel();
+      port1.onmessage=()=>{port1.close();port2.close();resolve()};
+      port2.postMessage(0);
+    });
+    signal?.throwIfAborted();
+  }
+  async function prepare(data,signal){
+    signal?.throwIfAborted();
+    const rows=data.rows??new Array(data.cells.length/width);
+    const prior=new Map(),projects=new Set(),models=new Set();
+    const version=new Set(),day=new Set(),week=new Set();
+    const step=8192;
+    let last=performance.now();
+    for(let start=0;start<rows.length;start+=step){
+      const end=Math.min(start+step,rows.length);
+      if(data.cells)unpackRows(data,rows,start,end);
+      annotate(rows,start,end,prior);
+      for(let i=start;i<end;i++){
+        const r=rows[i];
+        projects.add(r.project);models.add(r.model);
+        version.add(r.version);day.add(r.day);week.add(r.week);
+      }
+      if(performance.now()-last>=12||(end===rows.length&&end>=step*4)){
+        await yieldToUI(signal);
+        last=performance.now();
+      }
+    }
+    const labels={version:[...version],day:[...day],week:[...week],half:['first','second']};
+    return {rows,names:data.names,quality:data.quality,projects:[...projects],models:[...models],labels};
+  }
+  return {pack,unpack,prepare,yieldToUI,day,week,splitAt,reader,parse,annotate,stats,breakdown,bins,ranked,sessionStats,mix,matchedMeans};
 })();
 if(typeof module!=='undefined')module.exports=CacheEngine;
 </script>
@@ -1034,15 +1250,33 @@ const Snapshot=(()=>{
       requireValid(s.write+s.input+s.read+s.output>=s.n);
     return b;
   }
-  function coverage(rows){
+  function coverage(rows,versions){
     const projects=new Set(),models=new Set();
     let version=rows[0]?.version;
     for(const r of rows){
       projects.add(r.project);
       if(r.model)models.add(r.model);
+      if(versions)versions.set(r.version,(versions.get(r.version)??0)+1);
       if(r.version!==version)version=null;
     }
     return {cli:cli(version),projects:projects.size,models:models.size};
+  }
+  // The schema has no dates or IDs. A matching CLI or aggregate is a reason
+  // to ask the user, never proof that a particular call was previously saved.
+  function review(a,b,versions,mode,multipleVersions,days){
+    const known=a.cli?.replace(/^v/,'');
+    let same=0;
+    const others=[];
+    for(const [version,n] of versions){
+      if(known&&cli(version)?.replace(/^v/,'')===known)same+=n;
+      else others.push(version);
+    }
+    const identical=['n','write','read','input','output','subN','subWrite'].every(k=>a.totals[k]===b[k]);
+    const required=!!b.n&&(versions.size>1||identical||
+      (mode==='all'&&(days>1||same>=a.totals.n))||
+      (same>0&&(multipleVersions||mode==='version')));
+    const alternative=same&&others.length===1?cli(others[0]):null;
+    return {required,identical,same,alternative};
   }
   function create(rows,stats,scope,quality){
     requireValid(!quality.mixed);
@@ -1050,7 +1284,7 @@ const Snapshot=(()=>{
     const totals=Object.fromEntries(fields.map(k=>[k,stats[k]]));
     requireValid(rows.length===stats.n);
     return validate({format,schema,sample:!!quality.sample,
-      caution:!!(quality.bad||quality.missingID||quality.conflict||quality.unresolved||quality.ambiguous||quality.missingWrite||quality.incompleteInput),
+      caution:!!(quality.bad||quality.missingID||quality.conflict||quality.unresolved||quality.ambiguous||quality.suspects?.length||quality.missingWrite||quality.incompleteInput),
       scope,cli,projects,models,totals});
   }
   function parse(text){
@@ -1064,7 +1298,7 @@ const Snapshot=(()=>{
     const inputs=s.input===null||s.read===null?null:s.input+s.read+s.write;
     return {...s,avg:s.write/s.n,topShare:s.write?s.topWrite/s.write:null,fraction:inputs?s.read/inputs:null};
   }
-  return {create,parse,stats,coverage,limit,cli};
+  return {create,parse,stats,coverage,review,limit,cli};
 })();
 if(typeof module!=='undefined')module.exports=Snapshot;
 </script>
@@ -1149,7 +1383,8 @@ const gap=r=>{
   if(s<3600)return Math.floor(s/60)+L(' 分 ','m ')+s%60+L(' 秒','s');
   return (s/3600).toFixed(1)+L(' 小时','h');
 };
-const typeName=r=>r.sub?L('子代理','Subagent'):L('主会话','Main');
+const typeName=r=>r.sub?L('子代理','Subagent'):r.unmarked?L('未标明','Unknown'):L('主会话','Main');
+const hasUnmarked=()=>!!(stats.A.unmarked||stats.B.unmarked);
 const callCount=n=>fmt(n)+L(' 次',n===1?' call':' calls');
 const fileCount=n=>fmt(n)+L(' 个文件',n===1?' file':' files');
 const groupName=k=>L(k+' 组','Group '+k);
@@ -1214,10 +1449,7 @@ function labelSources(reset=false){
 }
 function start(data,sources,demo,baseline=null){
   db=data;files=sources;isDemo=demo;
-  E.annotate(db.rows);
-  const projects=new Set(),models=new Set();
-  for(const r of db.rows){projects.add(r.project);models.add(r.model)}
-  db.projects=[...projects];db.models=[...models];
+  copies.init();
   labelSources(true);
   $('match').setAttribute('aria-expanded','false');
   choices.clear();selectedMode=null;
@@ -1233,20 +1465,23 @@ function start(data,sources,demo,baseline=null){
   ledger.reset();
   resetGroups();
 }
+function filtered(rows){
+  const project=+$('project').value, model=+$('model').value;
+  return project||model?rows.filter(r=>(!project||r.project===project)&&(!model||r.model===db.models[model-1])):rows;
+}
 function resetGroups(){
   baselines.recheck();
-  const project=+$('project').value, model=+$('model').value;
-  scoped=project||model?db.rows.filter(r=>(!project||r.project===project)&&(!model||r.model===db.models[model-1])):db.rows;
-  if(scoped===db.rows&&db.labels)labels=db.labels;
+  scoped=filtered(db.rows);
+  if(scoped===db.rows)labels=db.labels;
   else{
     const version=new Set(),day=new Set(),week=new Set();
     for(const r of scoped){version.add(r.version);day.add(r.day);week.add(r.week)}
     labels={version:[...version],day:[...day],week:[...week],half:['first','second']};
-    if(scoped===db.rows)db.labels=labels;
   }
   comparison=null;
   configureGroups();
 }
+const modes=['version','day','week','half'];
 function configureGroups(){
   baselines.controls();
   if(savedBaseline){
@@ -1254,7 +1489,7 @@ function configureGroups(){
     compare();
     return;
   }
-  const enabled=['version','day','week','half'].filter(k=>labels[k].length>1||choices.has(k));
+  const enabled=modes.filter(k=>labels[k].length>1||choices.has(k));
   selectedMode??=enabled[0];
   setOptions($('mode'),enabled.map(k=>[k,modeName(k)]),selectedMode);
   choose();
@@ -1276,22 +1511,70 @@ function choose(){
   setOptions($('b'),opts,b);
   compare();
 }
-function rowsFor(mode,label){
-  if(mode==='all')return scoped;
+function rowsFor(mode,label,rows=scoped){
+  if(mode==='all')return rows;
   if(mode==='half'){
-    const n=Math.floor(scoped.length/2);
-    return label==='first'?scoped.slice(0,n):scoped.slice(n);
+    const n=E.splitAt(rows);
+    return label==='first'?rows.slice(0,n):rows.slice(n);
   }
-  return scoped.filter(r=>r[mode]===label);
+  return rows.filter(r=>r[mode]===label);
+}
+function currentRows(rows){
+  const {mode,label,only}=baselines.range;
+  if(mode==='half'&&!E.splitAt(rows))return [];
+  const selected=rowsFor(mode,label,rows);
+  return only?selected.filter(r=>r.version===only):selected;
+}
+function rangeGroup(rows,{mode,label,only}){
+  const versions=new Map();
+  return {mode,label,only,rows,versions,stats:E.stats(rows),
+    coverage:Snapshot.coverage(rows,versions),points:E.bins(rows,48)};
+}
+function baselineGroup(){
+  const {mode,label,only}=baselines.range;
+  // Keep one unfiltered B, never its approval or a previous baseline's risk.
+  const cached=scoped===db.rows&&db.fullRange;
+  if(cached&&cached.mode===mode&&cached.label===label&&cached.only===only)return cached;
+  const group=rangeGroup(currentRows(scoped),baselines.range);
+  if(scoped===db.rows)db.fullRange=group;
+  return group;
+}
+// Stage just the groups that will open by default. Holding the new state
+// locally keeps cancellation safe until the last calculation has finished.
+async function prepareImport(source,signal){
+  const data=await E.prepare(source,signal);
+  if(data.rows.length<32768||data.quality.mixed)return data;
+  const baseline=baselines.pending??savedBaseline;
+  if(baseline&&baseline.sample===!!data.quality.sample){
+    data.fullRange=rangeGroup(data.rows,{mode:'all',label:''});
+    await E.yieldToUI(signal);
+  }else{
+    const mode=modes.find(k=>data.labels[k].length>1);
+    const names=data.labels[mode],groups=new Map();
+    data.mixes=new WeakMap();
+    for(let i=names.length-2;i<names.length;i++){
+      const rows=rowsFor(mode,names[i],data.rows);
+      groups.set(i,{rows,stats:E.stats(rows)});
+      await E.yieldToUI(signal);
+      if(rows.length){
+        E.mix(rows,data.names,data.mixes);
+        await E.yieldToUI(signal);
+      }
+    }
+    data.fullPair={mode,groups};
+  }
+  return data;
 }
 function compare(){
   if(savedBaseline){
-    const {mode,label}=baselines.range;
-    sets.A=[];sets.B=rowsFor(mode,label);
+    const group=baselineGroup();
+    const {mode,versions,coverage,points}=group;
+    sets.A=[];sets.B=group.rows;
     stats.A=Snapshot.stats(savedBaseline);
-    stats.B=E.stats(sets.B);
-    const count=Math.min(48,stats.B.n);
-    comparison={mode,count,coverage:Snapshot.coverage(sets.B),points:[[],E.bins(sets.B,count)]};
+    stats.B=group.stats;
+    const risk=Snapshot.review(savedBaseline,stats.B,versions,mode,db.labels.version.length>1,labels.day.length);
+    comparison={mode,count:points.length,coverage,risk,versions,points:[[],points]};
+    $('currentRange').setAttribute('aria-invalid',String(!stats.B.n));
   }else{
     const mode=$('mode').value;
     // A filter changes the option indexes. Reuse groups only inside the
@@ -1311,26 +1594,26 @@ function compare(){
       sets[k.toUpperCase()]=group.rows;
       stats[k.toUpperCase()]=group.stats;
     }
-    const count=Math.min(48,...[stats.A.n,stats.B.n].filter(Boolean));
-    for(const group of groups.values()){
-      if(group.count!==count){
-        group.count=count;
-        group.points=E.bins(group.rows,count);
-      }
-    }
+    const unsplit=mode==='half'&&scoped.length>1&&scoped[0].time===scoped.at(-1).time;
+    const count=unsplit?1:Math.min(48,Math.max(stats.A.n,stats.B.n));
+    for(const group of groups.values())group.points??=E.bins(group.rows,count);
     const a=$('a').value,b=$('b').value;
-    comparison={mode,groups,a,b,count,points:[groups.get(+a).points,groups.get(+b).points]};
+    comparison={mode,groups,a,b,count,unsplit,points:[groups.get(+a).points,groups.get(+b).points]};
+    for(const id of ['a','b','swap'])$(id).disabled=comparison.unsplit;
     if(scoped===db.rows)db.fullPair={mode,groups};
     if(!choices.has(mode))rememberGroups();
   }
   cachedMatch=null;
-  comparison.review=!!savedBaseline&&baselines.needsReview(stats.B);
-  diff=comparison.review?null:E.breakdown(stats.A,stats.B);
+  comparison.review=!!savedBaseline&&comparison.risk.required&&!baselines.confirmed;
+  const mid=Math.floor(scoped.length/2);
+  comparison.tied=comparison.mode==='half'&&mid>0&&scoped[mid-1].time===scoped[mid].time;
+  diff=comparison.review||copies.unresolved()?null:E.breakdown(stats.A,stats.B);
   renderComparison();
   ledger.compare();
 }
 function renderScope(){
-  const {mode,review}=comparison;
+  const {mode,risk}=comparison;
+  const review=comparison.review&&!copies.unresolved();
   const missing=[];
   if(!savedBaseline){
     for(const k of ['a','b']){
@@ -1338,12 +1621,13 @@ function renderScope(){
       $(k).setAttribute('aria-invalid',String(unavailable));
       if(unavailable)missing.push(k.toUpperCase()+' · '+groupLabel(mode,groupLabels[+$(k).value]));
     }
-  }else if(!stats.B.n)missing.push('B · '+groupLabel(mode,baselines.range.label));
+  }else if(!stats.B.n)missing.push('B · '+baselines.rangeName());
   const empty=!scoped.length;
   $('scopeReview').hidden=!review&&!empty&&!missing.length;
   $('resetFilters').hidden=review||(!empty&&!missing.length);
   $('useAll').hidden=!review;
-  $('recentDay').hidden=!review||labels.day.length<2;
+  $('recentDay').hidden=!review||mode!=='all'||labels.day.length<2;
+  $('onlyVersion').hidden=!review||!risk?.alternative;
   let message='';
   if(empty){
     message=L('该项目和模型没有共同记录。请调整或清除筛选。','No calls match both filters. Change the project or model, or clear the filters.');
@@ -1354,15 +1638,19 @@ function renderScope(){
   }else if(review){
     const n=callCount(stats.B.n),date=labels.day.at(-1);
     const scopes=[];
-    if(labels.day.length>1)scopes.push(L(`跨 ${fmt(labels.day.length)} 天`,`${fmt(labels.day.length)} days`));
-    if(labels.version.length>1)scopes.push(L('含多个版本','multiple versions'));
+    if(mode==='all'&&labels.day.length>1)scopes.push(L(`跨 ${fmt(labels.day.length)} 天`,`${fmt(labels.day.length)} days`));
+    if(comparison.versions.size>1)scopes.push(L('含多个版本','multiple versions'));
     const scope=scopes.length?L('，'+scopes.join('，'),' across '+scopes.join(' and ')):'';
-    message=L(`B 共 ${n}${scope}。可能含有 A 的旧调用，请先选择复测范围。`,
-      `B contains ${n}${scope}. It may include calls from A. Choose the retest range before comparing.`);
+    const same=risk.same?L(`其中 ${callCount(risk.same)}与基线版本相同。`,
+      `${fmt(risk.same)} ${risk.same===1?'uses':'use'} the same CLI as A. `):'';
+    const equal=risk.identical?L('用量汇总与基线一致。','The usage totals match A. '):'';
+    message=L(`B 共 ${n}${scope}。${same}${equal}可能含有旧调用，请核对复测范围。`,
+      `B contains ${n}${scope}. ${same}${equal}Choose the retest range to avoid counting old calls.`);
     $('recentDay').textContent=L('仅选 ','Only ')+date;
-    $('useAll').textContent=L(`使用全部 ${n}`,`Use all ${n}`);
+    $('onlyVersion').textContent=risk.alternative?L('仅选 ','Only ')+risk.alternative:'';
+    $('useAll').textContent=mode==='all'?L(`使用全部 ${n}`,`Use all ${n}`):L(`确认使用这 ${n}`,`Confirm ${n}`);
   }
-  if(!review){$('recentDay').textContent='';$('useAll').textContent=''}
+  if(!review)for(const id of ['recentDay','onlyVersion','useAll'])$(id).textContent='';
   $('scopeText').textContent=message;
   for(const id of ['a','b','currentRange']){
     if(message&&($(id).getAttribute('aria-invalid')==='true'||(id==='currentRange'&&review)))
@@ -1379,28 +1667,41 @@ function renderComparison(){
   const {mode}=comparison;
   if(!savedBaseline){
     for(const k of ['a','b']){
-      const label=groupLabel(mode,groupLabels[+$(k).value]);
+      const label=comparison.unsplit?(stats[k.toUpperCase()].n?modeName('all'):'—'):groupLabel(mode,groupLabels[+$(k).value]);
+      if(comparison.unsplit)$(k).selectedOptions[0].textContent=label;
       $(k).title=mode==='week'?L('本地周，开始于 ','Local week starting ')+label:label;
     }
   }
   const {A:a,B:b}=stats;
+  copies.render();
   renderScope();
   const cautions=[];
+  if(comparison.unsplit)cautions.push(L('所有调用都在同一毫秒，无法判断先后。下方仅列出用量，请选择其他分组或导入不同时间的记录。',
+    'All calls have the same timestamp. They cannot be ordered into halves. Choose another grouping or import calls from a different time.'));
   if(scoped.length===1&&!savedBaseline&&mode==='half')cautions.push(L('只有一条调用，无法计算两组变化。可查看下方记录，或重新导入更多日志。','Only one call is available. Inspect it below, import more logs or load a saved baseline.'));
   if(diff){
     if(Math.min(a.n,b.n)<10)cautions.push(L('至少一组不足 10 次调用，结果仅供排查。','At least one group has fewer than 10 calls. Treat changes as preliminary.'));
-    if(mode==='half')cautions.push(L('按调用时间排序后平分记录，奇数时后半段多一条。','Calls are split in time order. The second half gets the extra call for an odd count.'));
+    if(mode==='half')cautions.push(comparison.tied?
+      L('分界处有多次调用发生在同一毫秒，已放入同一组。两组调用数可能不同。',
+        'Calls at the boundary share a timestamp and stay together. Group sizes may differ.'):
+      L('按调用时间排序后平分记录，奇数时后半段多一条。','Calls are split in time order. The second half gets the extra call for an odd count.'));
     if(mode==='week')cautions.push(L('日期为本地周一，统计至周日。导入的日志可能只覆盖部分日期。','Weeks start on the Monday shown and end on Sunday, in local time. Logs may cover a partial week.'));
     if(!savedBaseline&&mode==='version'&&labels.version.length>2&&!isDemo)cautions.push(L('当前仅比较所选的两个版本。','Only the two selected versions are compared.'));
     if(savedBaseline?.caution)cautions.push(L('基线来源包含不完整或冲突记录。','The baseline source contained incomplete or conflicting records.'));
     if(savedBaseline){
       const c=comparison.coverage;
+      if(baselines.confirmed)cautions.push(L('已确认 B 的范围。快照不含明细，无法排除重复调用。',
+        'B range confirmed. The saved summary cannot rule out overlap.'));
       if(c.projects!==savedBaseline.projects||c.models!==savedBaseline.models)
         cautions.push(L(`项目组 / 已知模型数量不同（A 为 ${fmt(savedBaseline.projects)} / ${fmt(savedBaseline.models)}，B 为 ${fmt(c.projects)} / ${fmt(c.models)}）。请核对任务是否可比。`,
           `Project / known model counts differ (A ${fmt(savedBaseline.projects)} / ${fmt(savedBaseline.models)}, B ${fmt(c.projects)} / ${fmt(c.models)}). Check that the tasks are comparable.`));
     }
   }
   const q=db.quality;
+  $('role').querySelector('[value=core]').textContent=hasUnmarked()?L('主会话和未标明','Main + unknown'):L('主会话','Main');
+  if(hasUnmarked())cautions.push(savedBaseline?
+    L('B 中角色未标明的调用和主会话合计。','Calls with unknown roles in B are included in the main total.'):
+    L('未标明角色的调用和主会话合计，同类对比时只与未标明的调用匹配。','Unknown roles count toward the main total. Match mix pairs them only with other unknown roles.'));
   if(!isDemo&&q.sample)cautions.push(L('包含合成示例，不能作为真实工单。','Contains synthetic data. Do not submit as a real incident.'));
   if(q.missingWrite)cautions.push(L(`整批导入有 ${fmt(q.missingWrite)} 次调用缺少写入计数，已排除。`,`Calls excluded across the import for missing write counts: ${fmt(q.missingWrite)}.`));
   if(q.incompleteInput)cautions.push(L(`有 ${fmt(q.incompleteInput)} 次调用缺少读取或新输入量，无法判断是否达到大额阈值。`,`Calls with missing input or read counts cannot be flagged (${fmt(q.incompleteInput)} across the import).`));
@@ -1428,7 +1729,7 @@ function renderComparison(){
   const bars=diff?[[L('调用次数变化','Call count'),diff.amount],[L('单次写入变化','Writes per call'),diff.intensity]]:[];
   const scale=Math.max(1,...bars.map(x=>Math.abs(x[1])));
   $('decomp').innerHTML=`<div class="total">${signed(diff?.total)} <small>tokens</small></div>
-  <div class="impact">${bars.map(([name,v])=>`<div><span>${name}</span><i><em style="width:${Math.abs(v)/scale*100}%"></em></i><strong>${signed(v)}</strong></div>`).join('')||`<p>${comparison.review?L('请先确认 B 的复测范围。','Confirm the range for B first.'):L('需要两组记录才能计算变化。','Two groups are needed to calculate a change.')}</p>`}</div>
+  <div class="impact">${bars.map(([name,v])=>`<div><span>${name}</span><i><em style="width:${Math.abs(v)/scale*100}%"></em></i><strong>${signed(v)}</strong></div>`).join('')||`<p>${copies.unresolved()?L('请先核对疑似副本。','Review suspected copies first.'):comparison.review?L('请先确认 B 的复测范围。','Confirm the range for B first.'):L('需要两组记录才能计算变化。','Two groups are needed to calculate a change.')}</p>`}</div>
   <table class="metrics"><thead><tr><th>${L('指标','Metric')}</th><th>${L('A 基准组','A Baseline')}</th><th>${titleB}</th></tr></thead><tbody>${metrics.map(([k,x,y])=>`<tr><td>${k}</td><td>${x}</td><td>${y}</td></tr>`).join('')}</tbody></table>`;
   graph();
 }
@@ -1439,14 +1740,15 @@ function renderInsight(){
   const sub=Math.abs(diff.sub)>Math.abs(diff.main);
   const delta=sub?diff.sub:diff.main;
   const target=savedBaseline||delta>0?'B':'A';
-  const name=sub?L('子代理','Subagent'):L('主会话','Main session');
+  const name=sub?L('子代理','Subagent'):hasUnmarked()?L('主会话和未标明角色的调用','Main and unknown role'):L('主会话','Main session');
   const amount=Math.abs(diff.intensity)>Math.abs(diff.amount)?L('单次写入量','Writes per call'):L('调用次数','Call count');
   const lead=Math.abs(diff.intensity)===Math.abs(diff.amount)?L('两项影响相同。','Both effects are equal in size. '):
     L(`<strong>${amount}</strong>对总量的影响更大。`,`<strong>${amount}</strong> had the larger effect. `);
   const v=fmt(Math.abs(delta));
   const body=L(`按角色看，${name}写入${changeName(delta)}了 <strong>${v}</strong> tokens。`,
     `${name} writes ${delta>0?'rose':'fell'} by <strong>${v}</strong> tokens.`);
-  const open=L(`查看 ${target} 组${name}`,`View ${target} · ${sub?'subagents':'main calls'}`);
+  const open=L(`查看 ${target} 组${sub?'子代理':hasUnmarked()?'主会话及未标明':'主会话'}`,
+    `View ${target} · ${sub?'subagents':hasUnmarked()?'main + unknown':'main calls'}`);
   const canOpen=!savedBaseline||(sub?stats.B.subN:stats.B.n-stats.B.subN)>0;
   $('insight').innerHTML=icon('spike')+'<span>'+lead+body+'</span>'+(canOpen?`<button class="plain" id="focusRole">${open}${icon('right')}</button>`:'');
   if(canOpen)$('focusRole').onclick=()=>ledger.showRole(target,sub);
@@ -1493,13 +1795,22 @@ function renderMatchSummary(m){
   const opposite=raw*adjusted<0;
   const coverage=(n,total)=>n===total?'100%':!n?'0%':n/total<.0005?'&lt;0.1%':
     n/total>=.9995?'&gt;99.9%':pct(n/total);
-  const label=m.nA?rateLabel(adjusted):L('无匹配调用','No shared calls');
-  const detail=opposite?L(`原始均值${rateLabel(raw)}，按 A 组构成复算后方向相反。请核对项目、模型和角色占比。`,
-    `Raw mean ${rateLabel(raw)}. The direction reverses with A’s mix. Check project, model and role shares.`):'';
+  const thin=m.groups.some(g=>Math.min(g.a.n,g.b.n)<10);
+  const tooFew=m.nA>0&&Math.min(m.nA,m.nB)<10;
+  const label=!m.nA?L('无匹配调用','No shared calls'):tooFew&&adjusted!==null?
+    L('匹配样本较少','Few matched calls'):rateLabel(adjusted);
+  const detail=[];
+  if(m.nA&&(thin||m.nA<stats.A.n||m.nB<stats.B.n)){
+    const counts=`A ${fmt(m.nA)} / ${fmt(stats.A.n)} · B ${fmt(m.nB)} / ${fmt(stats.B.n)}`;
+    detail.push(L('匹配调用 ','Matched calls ')+counts+(thin?
+      L('。部分组合不足 10 次，请展开核对。',' · Some groups have fewer than 10 calls. Expand to check.'):''));
+  }
+  if(opposite)detail.push(L(`原始均值${rateLabel(raw)}，按 A 组构成复算后方向相反。请核对项目、模型和角色占比。`,
+    `Raw mean ${rateLabel(raw)}. The direction reverses with A’s mix. Check project, model and role shares.`));
   $('match').innerHTML=`<span class="mixLink">${L('同类对比','Match mix')}${icon('right')}</span>
-    <span class="mixResult">${m.nA?L('按 A 组构成 ','With A’s mix '):''}<strong>${label}</strong></span>
+    <span class="mixResult">${m.nA&&!tooFew?L('按 A 组构成 ','With A’s mix '):''}<strong>${label}</strong></span>
     <span class="mixCoverage">${L('覆盖率','Coverage')} · A ${coverage(m.nA,stats.A.n)} · B ${coverage(m.nB,stats.B.n)}</span>
-    ${detail?`<span class="mixNote">${detail}</span>`:''}`;
+    ${detail.length?`<span class="mixNote">${detail.join(' ')}</span>`:''}`;
 }
 function renderMatch(){
   const panel=$('matched'),button=$('match');
@@ -1558,7 +1869,10 @@ function graph(){
   const mx=Math.max(4,4*step);
   const ticks=Array.from({length:5},(_,i)=>axisValue(mx*i/4));
   const left=Math.max(44,...ticks.map(t=>String(t).length*7+12)), right=width-16, top=16, bottom=height-25;
-  const x=i=>count>1?left+i/(count-1)*(right-left):(right+left)/2;
+  // Each side has its own resolution. Align progress, never array offsets.
+  const fraction=(i,v)=>v.length>1?i/(v.length-1):.5;
+  const nearest=(f,v)=>Math.round(f*Math.max(0,v.length-1));
+  const x=(i,v)=>left+fraction(i,v)*(right-left);
   const y=v=>bottom-v*(bottom-top)/mx;
   const lines=Array.from({length:5},(_,i)=>{
     const v=mx*i/4;
@@ -1570,42 +1884,50 @@ function graph(){
   }
   const draw=(points,main)=>{
     if (!points.length)return '';
-    const coords=points.map((p,i)=>[x(i),y(p.value)]);
+    const coords=points.map((p,i)=>[x(i,points),y(p.value)]);
     let d=`M${coords[0].join(' ')}`;
     for(let i=1;i<coords.length;i++){
       const [a,b]=coords[i-1],[c,e]=coords[i], tension=(c-a)*.32;
       d+=`C${a+tension},${b} ${c-tension},${e} ${c},${e}`;
     }
     const peak=points.reduce((best,p,i)=>p.value>points[best].value?i:best,0);
-    return (main?`<path d="${d}V${bottom}H${left}Z" fill="url(#ink)"/>`:'')+
-      `<path d="${d}" fill="none" stroke="${main?'var(--accent)':'#8695aa'}" stroke-linejoin="round" stroke-linecap="round" stroke-width="${main?2.6:2}" ${main?'':'stroke-dasharray="5 5"'}/>`+
-      (main||count===1?`<circle cx="${x(peak)}" cy="${y(points[peak].value)}" r="4.6" fill="${main?'var(--accent)':'#8695aa'}" stroke="white" stroke-width="2"/>`:'');
+    const color=main?'var(--accent)':'var(--baseline)';
+    return (main&&points.length>1?`<path class="area" d="${d}V${bottom}H${left}Z" fill="url(#ink)"/>`:'')+
+      (points.length>1?`<path class="curve" d="${d}" fill="none" stroke="${color}" stroke-linejoin="round" stroke-linecap="round" stroke-width="${main?2.6:2}" ${main?'':'stroke-dasharray="5 5"'}/>`:'')+
+      (main||points.length===1||B.length===1||!B.length?`<circle cx="${x(peak,points)}" cy="${y(points[peak].value)}" r="4.6" fill="${color}" stroke="var(--paper)" stroke-width="2"/>`:'');
   };
   const reference=savedBaseline?
-    `<path class="savedLine" d="M${left} ${y(stats.A.avg)}H${right}" stroke="#657990" stroke-width="2" stroke-dasharray="5 5"/>`:'';
+    `<path class="savedLine" d="M${left} ${y(stats.A.avg)}H${right}" stroke="var(--saved-mean)" stroke-width="2" stroke-dasharray="5 5"/>`:'';
   const keys=savedBaseline?
     L('左右键切换 B 组分段，回车查看峰值调用','Left or right selects a B segment. Enter opens the peak call.'):
     L('左右键选择分段，上下键选择 A 或 B，回车查看峰值调用','Left or right selects a segment. Up or down switches groups. Enter opens the peak call.');
-  el.innerHTML=`<svg width="${width}" height="${height}" aria-hidden="true"><defs><linearGradient id="ink" x1="0" x2="0" y1="0" y2="1"><stop stop-color="#27af92" stop-opacity=".32"/><stop offset="1" stop-color="#27af92" stop-opacity=".02"/></linearGradient></defs>
+  el.innerHTML=`<svg width="${width}" height="${height}" aria-hidden="true"><defs><linearGradient id="ink" x1="0" x2="0" y1="0" y2="1"><stop stop-color="var(--area)" stop-opacity=".32"/><stop offset="1" stop-color="var(--area)" stop-opacity=".02"/></linearGradient></defs>
     ${lines.join('')}${draw(A,false)}${draw(B,true)}${reference}<g id="cursor"></g></svg>
     <div id="tip" hidden></div><button class="hit" aria-label="${keys}"></button>`;
   $('caption').textContent=savedBaseline?L('虚线为 A 组保存的均值 · 点击 B 组曲线查看峰值调用','Dashed line = saved mean for A. Select a B segment to inspect its peak.'):
+    A.length&&B.length&&A.length!==B.length?L(`按调用进度对齐 · A ${A.length} 段，B ${B.length} 段 · 选择分段查看峰值`,
+      `By call progress · Segments A ${A.length}, B ${B.length} · Select to inspect a peak`):
     count===1?L('单段均值 · 点击查看峰值调用','One segment · Select to inspect its peak'):
     L(`按调用顺序等分为 ${count} 段 · 点击曲线查看分段峰值调用`,`${count} segments in call order · Select a segment to inspect its peak`);
   let idx=comparison.idx??0, series=comparison.series??(B.length?'B':'A');
   const hit=el.querySelector('.hit'), tip=$('tip');
+  const active=()=>series==='A'?A:B;
   function show(i){
-    idx=Math.max(0,Math.min(count-1,i));
+    idx=Math.max(0,Math.min(active().length-1,i));
     if(!tip.hidden&&idx===comparison.idx&&series===comparison.series)return;
     comparison.idx=idx;comparison.series=series;
-    const px=x(idx);
-    $('cursor').innerHTML=`<path stroke="#63788c" stroke-dasharray="3 3" d="M${px} ${top}V${bottom}"/>`+[A,B].map((c,j)=>c[idx]?`<circle cx="${px}" cy="${y(c[idx].value)}" fill="${j?'var(--accent)':'#8695aa'}" r="4" stroke="white" stroke-width="1.5"/>`:'').join('');
+    const px=x(idx,active()),f=fraction(idx,active());
+    $('cursor').innerHTML=`<path stroke="var(--muted)" stroke-dasharray="3 3" d="M${px} ${top}V${bottom}"/>`+[A,B].map((c,j)=>{
+      const k=nearest(f,c);
+      return c.length?`<circle cx="${x(k,c)}" cy="${y(c[k].value)}" fill="${j?'var(--accent)':'var(--baseline)'}" r="4" stroke="var(--paper)" stroke-width="1.5"/>`:'';
+    }).join('');
     const segment=L(`第 ${idx+1} 段 · 平均写入`,`Segment ${idx+1} · Mean writes`);
     tip.innerHTML=`<strong>${segment}</strong>`+(savedBaseline?`<div>A · ${L('基线均值','Saved mean')} <b>${fmt(stats.A.avg)}</b></div>`:'')+
       [A,B].map((v,j)=>{
-        if(!v[idx])return '';
-        const id=j?'B':'A', range=`${v[idx].start+1}–${v[idx].end}`;
-        return `<div>${series===id?L('当前 ','Selected '):''}${id} · ${L('第 '+range+' 次','calls '+range)} <b>${fmt(v[idx].value)}</b></div>`;
+        if(!v.length)return '';
+        const point=v[nearest(f,v)];
+        const id=j?'B':'A', range=`${point.start+1}–${point.end}`;
+        return `<div>${series===id?L('当前 ','Selected '):''}${id} · ${L('第 '+range+' 次','calls '+range)} <b>${fmt(point.value)}</b></div>`;
       }).join('');
     tip.hidden=false;
     tip.style.left=Math.max(0,Math.min(width-tip.offsetWidth,px>width/2?px-tip.offsetWidth-12:px+12))+'px';
@@ -1614,26 +1936,32 @@ function graph(){
   hit.onpointermove=ev=>{
     // The readout floats over the plot. Moving onto its text should keep
     // the current segment in view instead of choosing a point behind it.
-    if(!tip.hidden&&ev.pointerType==='mouse'){
+    if(ev.type==='pointermove'&&!tip.hidden&&ev.pointerType==='mouse'){
       const t=tip.getBoundingClientRect();
       if(ev.clientX>=t.left&&ev.clientX<t.right&&ev.clientY>=t.top&&ev.clientY<t.bottom)return;
     }
     const box=el.getBoundingClientRect();
-    const segment=Math.max(0,Math.min(count-1,Math.round((ev.clientX-box.left-left)*(count-1)/(right-left))));
-    const dy=ev.clientY-box.top;
-    series=A[segment]&&(!B[segment]||Math.abs(dy-y(A[segment].value))<Math.abs(dy-y(B[segment].value)))?'A':'B';
-    show(segment);
+    const dx=ev.clientX-box.left,dy=ev.clientY-box.top;
+    const f=Math.max(0,Math.min(1,(dx-left)/Math.max(1,right-left)));
+    const distance=v=>{
+      if(!v.length)return Infinity;
+      const i=nearest(f,v);
+      return Math.hypot(dx-x(i,v),dy-y(v[i].value));
+    };
+    series=distance(A)<distance(B)?'A':'B';
+    show(nearest(f,active()));
   };
   hit.onpointerleave=hideTip;hit.onblur=hideTip;
   hit.onfocus=()=>show(idx);
   hit.onkeydown=ev=>{
     if(ev.key==='ArrowUp'||ev.key==='ArrowDown'){
       ev.preventDefault();
-      if(A[idx]&&B[idx])series=series==='A'?'B':'A';
-      show(idx);
+      const f=fraction(idx,active());
+      if(A.length&&B.length)series=series==='A'?'B':'A';
+      show(nearest(f,active()));
     }
     if(['ArrowLeft','ArrowRight','End','Home'].includes(ev.key)){
-      ev.preventDefault();show(ev.key==='End'?count-1:ev.key==='Home'?0:idx+(ev.key==='ArrowLeft'?-1:1));
+      ev.preventDefault();show(ev.key==='End'?active().length-1:ev.key==='Home'?0:idx+(ev.key==='ArrowLeft'?-1:1));
     }
   };
   hit.onclick=ev=>{
@@ -1659,7 +1987,7 @@ function detail(r,side){
   const incomplete=r.read===null||r.input===null;
   const evidence=t=>kv([
     [L('本地时间','Local time'),t.day.slice(0,4)+'/'+time(t)],
-    [L('会话','Session'),typeName(t)+' #'+t.session],
+    [L('会话','Session'),typeName(t)+' #'+t.session+(t.inferred?L('（按文件名或目录推断）',' (inferred from file or folder)'):'')],
     [L('客户端与模型','Client / model'),esc(t.version||L('未知版本','Unknown version'))+' · '+esc(t.model||L('未知模型','Unknown model'))],
     [L('缓存写入','Cache writes'),fmt(t.write)],[L('5 分钟 / 1 小时','5 min / 1 hour'),fmt(t.short)+' / '+fmt(t.long)],
     [L('期限未标明','Unspecified duration'),fmt(t.write-t.short-t.long)],[L('缓存读取','Cache reads'),fmt(t.read)],
@@ -1681,11 +2009,13 @@ function guide(topic){
     ['runs',L('比较同一项目的两次运行','Compare two runs'),
       L('点击“导入日志”，选择 <code>~/.claude/projects/</code> 下一个项目目录，或多选 .jsonl 文件。Windows 通常在 <code>%USERPROFILE%\\.claude\\projects\\</code>。建议包含 subagents 目录。',
         'Choose Import logs and select .jsonl files or a project folder inside <code>~/.claude/projects/</code> or <code>%USERPROFILE%\\.claude\\projects\\</code>. Include subagents when possible.'),
-      L('A 是基准，B 是对比。可按客户端版本、本地日期或周一开始的自然周分组。导入时只有一个版本和日期，就按时间顺序平分调用。筛选后缺少某组时，清除筛选或手动选择其他组别。',
-        'A is the baseline and B is the current run. Group by version, local date or week starting on Monday. A single version and day defaults to chronological halves. If filters leave one group empty, clear the filters or select another group.')],
+      L('A 是基准，B 是对比。可按版本、本地日期或周一开始的自然周分组。只有一个版本和日期时按顺序分段，同一毫秒内的调用留在同一组。筛选后缺少某组时，清除筛选或手动选择其他组别。',
+        'A is the baseline and B is the current run. Group by version, local date or week starting on Monday. A single version and day defaults to chronological halves. Tied timestamps stay together. If a group is empty, clear the filters or select another group.')],
     ['baseline',L('保存一次运行，日后复测','Save a run for later'),
-      L('打开“基线快照”，选择一个组或筛选后的全部调用，下载 JSON。下次导入新日志后打开这个文件，用作 A。快照只有汇总，无法识别重复的历史调用。请在 B 选择复测日期或版本，确定没有旧调用时再使用全部。虚线是 A 的平均值。退出基线即可恢复原来的对比。',
-        'Open Baseline, select a group or all filtered calls and download a JSON file. Next time, load it as A. Only totals are saved, so overlap cannot be detected. Choose a retest date or version for B. Use all calls only if they belong to the retest. The dashed line shows the saved mean. Remove the baseline to restore the original comparison.')],
+      L('打开“基线快照”，选择一组或筛选后的全部调用，下载 JSON。下次导入新日志后打开这个文件，用作 A。虚线是 A 的平均值，退出基线即可恢复原来的对比。',
+        'Open Baseline, select a group or all filtered calls and download a JSON file. Next time, load it as A. The dashed line shows the saved mean. Remove the baseline to restore your original comparison.'),
+      L('快照只有汇总，无法识别重复的历史调用。B 选复测当天后，如果还含旧版本，可点“仅选”保留当天的新版本。只有确认这些调用都属于复测时才使用混合范围。切换筛选后需要重新核对。',
+        'A summary cannot identify repeated calls. If the retest day includes an earlier version, choose Only to keep the new version within that day. Confirm a mixed range only if every call belongs to the retest. Check again after changing filters.')],
     ['sessions',L('定位写入集中的会话','Investigate a session'),
       L('选择“会话排行”，按写入总量、单次峰值或大额次数排序。点击会话可按时间检查本组调用，再点击任意一条核对文件与行号。明细筛选不会改变上方对比和导出范围。',
         'Select Sessions and sort by total writes, peak size or large writes. Open a session to see its timeline and select a call for its file and line. Table filters do not alter the comparison or report.')],
@@ -1703,13 +2033,17 @@ function guide(topic){
         'A has no individual calls to match. Check the task, model and project manually. To use Match mix, remove the baseline and import the original logs together.'):
       L('“同类对比”只保留两组共有的项目、模型与角色组合，用 A 组各组合的调用占比重新计算 B 组均值。先看两组匹配率，覆盖较少时谨慎解读。',
         'Match mix uses only shared project, model and role combinations. It applies the mix of matched A calls to B. Check coverage before drawing conclusions.'),
+      L('同类对比中，任一侧匹配不足 10 次时，先显示匹配数量。展开后可查看均值和各组合样本量。10 次只是提醒阈值，不能保证任务可比。',
+        'If fewer than 10 calls match on either side, check the sample sizes first. Expand Match mix to inspect means and counts. The threshold is a reminder. Task comparability still needs judgment.'),
       L('缓存读取占比 = 缓存读取 ÷ (缓存读取 + 缓存写入 + 新输入)。缺少任一项时隐藏该组比例。Token 计数不等同于费用，变化可能来自任务差异。',
         'Read share = reads ÷ (reads + writes + new input). Missing counts hide this ratio. Tasks can differ, and token counts do not establish charges.')],
     ['rules',L('哪些记录会被标出','Understand large writes'),
       L('大额写入指写入至少 20,000 tokens 且占全部输入至少一半。相同会话和模型下，相邻两次大额写入相隔不超过 60 秒标为连续，间隔达到 5 分钟标为长间隔。标记仅供复核，不能证明缓存过期、内容相同或多扣费。',
         'A large write is at least 20,000 tokens and at least half of total input. For the same session and model, consecutive large writes up to 60 seconds apart are paired. A pause is at least five minutes. Neither label proves expiry, repeated content or an incorrect charge.'),
       L('只统计 Claude Code 的 assistant 用量。按消息 ID 去重。缺少消息 ID 的副本仅在会话、请求和行 ID 能唯一对应时并入已知消息。优先保留有写入计数、输出更完整的记录。同优先级仍冲突的调用会排除。点击标题旁的文件数量可核对。',
-        'Only Claude Code assistant usage is counted. Messages are deduplicated by ID. A stripped copy needs a unique session, request and row ID match to join a known message. A recorded write count and more complete output take priority. Unresolved ties are excluded. Select the file count for details.')],
+        'Only Claude Code assistant usage is counted. Messages are deduplicated by ID. A stripped copy needs a unique session, request and row ID match to join a known message. A recorded write count and more complete output take priority. Unresolved ties are excluded. Select the file count for details.'),
+      L('只剩请求 ID 的记录可能是副本，也可能是另一次调用。点“核对副本”检查文件与行号，预览差额，再保留全部或排除勾选项。可随时更改本次选择，原文件保持不变。',
+        'A row with only a request ID may be a copy or a separate call. Select Review copies to compare file locations and preview totals before deciding. You can change the selection. Source files stay unchanged.')],
     ['privacy',L('哪些数据会保留','What stays on this device'),
       L('文件只在本机读取。明细可查看整批日志的前序调用。报告只保留所选范围内的调用用量和前序信息，质量计数覆盖整批文件。分享前请核对预览。刷新或关闭页面会清空日志和快照。仅手动切换的语言会被记住，已下载文件仍保留在本机。',
         'Files stay local. Details can show earlier calls from the whole import. Reports limit usage and prior calls to the selected range. Quality counts cover all files. Check the preview before sharing. Reloading clears the analysis and baseline. Only a language you select is remembered. Downloads stay on disk.')]
@@ -1722,7 +2056,8 @@ function guide(topic){
     return;
   }
   openPanel(L('使用说明','Guide'),sections.map(([,title,...items])=>`<h3>${title}</h3>${paragraphs(items)}`).join('')+
-    `<button class="primary" data-act="pick">${L('导入日志','Import logs')}</button>`);
+    `<button class="primary" data-act="pick">${L('导入日志','Import logs')}</button>
+    <p class="finePrint">CacheDiff v${esc(document.documentElement.dataset.version)}</p>`);
 }
 on('guide',()=>guide());on('method',()=>guide('method'));on('formula',()=>guide('formula'));
 on('dataInfo',()=>{
@@ -1734,14 +2069,18 @@ on('dataInfo',()=>{
     L('统计涵盖全部导入文件。关闭标签页或恢复示例会释放本次导入的数据。','Counts cover the entire import. Close this tab or restore the demo to clear imported data.');
   openPanel(isDemo?L('示例数据','Demo data'):L('本次导入','Import details'),`<p>${desc}</p>`+
     kv([[L('JSONL 文件','JSONL files'),fmt(q.files)],[L('非空行','Non-empty lines'),fmt(q.lines)],
-      [L('有效调用','Usable calls'),fmt(db.rows.length)],[L('其中输入信息不全','With partial inputs'),fmt(q.incompleteInput)],
+      [L('有效调用','Usable calls'),fmt(db.rows.length)],[L('输入信息不全','Partial inputs'),fmt(q.incompleteInput)],
       [L('缺少写入计数，已排除','Excluded missing writes'),fmt(q.missingWrite)],[L('合并的重复行','Duplicates merged'),fmt(q.duplicates)],
       [L('其中跨标识合并的副本','Copies linked to messages'),fmt(q.linked)],
+      [L('疑似副本 / 手动排除','Suspected copies / excluded'),fmt(q.suspects.length)+' / '+fmt(copies.removed)],
+      [L('按文件名或目录推断子代理','Subagents inferred from path'),fmt(q.inferred)],
+      [L('角色未标明','Unknown roles'),fmt(q.unmarked)],
       [L('不同的冲突用量','Conflicting readings'),fmt(q.conflict)],
       [L('无法裁决的调用，已排除','Unresolved calls excluded'),fmt(q.unresolved)],
       [L('归属不明的副本，已排除','Ambiguous copies excluded'),fmt(q.ambiguous)],
       [L('缺少消息及请求 ID 的行','Missing both IDs'),fmt(q.missingID)],
       [L('忽略的非用量行','Non-usage lines'),fmt(q.ignored)],[L('损坏或无效的行','Invalid lines'),fmt(q.bad)]])+
+    (copies.removed?`<p>${L('有效调用已扣除手动排除的副本，其余质量计数覆盖原始导入。','Usable calls exclude copies removed during review. Quality counts cover the original import.')}</p>`:'')+
     (examples?`<h3>${L('冲突位置（最多 5 组）','Conflicting sources (up to 5 pairs)')}</h3>
     <p>${L('同一调用的记录优先级相同，无法确认应采用哪条。当前结果已将其排除。请核对原始记录后重新导入。','Equally ranked copies disagree. These calls are excluded. Check the original records and reimport the correct files.')}</p>${examples}`:'')+
     `<p>${L('不支持导出的聊天文本、其他工具的日志或整个账单。缺失用量的记录无法计入，缺少 ID 时可能重复统计。超过 12,582,912 个 UTF-16 码元的单行会跳过。','Chat exports, other tools and bills are unsupported. Missing IDs can cause duplicate counts. Lines longer than 12,582,912 UTF-16 code units are skipped.')}</p>
@@ -1812,11 +2151,17 @@ function loadFiles(list){
         `Imported ${callCount(data.rows.length)} · Duplicates merged ${fmt(q.duplicates)}`));
   };
   const fail=()=>{if(token===job&&modal.open){stop();loader(L('读取失败，请检查文件是否可访问，或分批选择较小的日志。','Could not read the files. Check access or try smaller batches.'))}};
+  const prepare=data=>{
+    if(token!==job||!modal.open)return;
+    worker?.terminate();worker=null;
+    controller??=new AbortController();
+    prepareImport(data,controller.signal).then(done,fail);
+  };
   const fallback=()=>{
     if(token!==job||controller||!modal.open)return;
     worker?.terminate();worker=null;
     controller=new AbortController();
-    E.parse(sources,progress,controller.signal).then(done,fail);
+    E.parse(sources,progress,controller.signal).then(prepare,fail);
   };
   // WebKit can deny blob workers access to a disk-backed File under file://.
   if(location.protocol==='file:' && navigator.vendor==='Apple Computer, Inc.')return fallback();
@@ -1836,18 +2181,18 @@ function loadFiles(list){
       if(token!==job||controller||!modal.open)return;
       if(data.error)fallback();
       else if(data.n!=null)progress(data.n,data.bytes);
-      else done(E.unpack(data.payload));
+      else prepare(data.payload);
     };
     worker.onerror=e=>{e.preventDefault();if(token===job)fallback()};
     worker.postMessage(sources);
   }catch{fallback()}
   finally{if(url)URL.revokeObjectURL(url)}
 }
-function demo(){
+async function demo(){
   clearTimeout(toastTimer);$('toast').hidden=true;
   const rd=E.reader();
   sampleText().split('\n').forEach((s,i)=>rd.add(s,'cachediff-sample.jsonl',i+1,0));
-  rd.quality.files=1;start(rd.finish(),['cachediff-sample.jsonl'],true);
+  rd.quality.files=1;start(await E.prepare(rd.finish()),['cachediff-sample.jsonl'],true);
 }
 on('import',()=>loader());
 on('reset',demo);
@@ -1883,20 +2228,15 @@ on('panelbody',async e=>{
 </script>
 <script>'use strict';
 const baselines=(()=>{
-  let pending=null,ranges,range,allConfirmed=false,sequence=0;
+  let pending=null,ranges,range,confirmed=false,sequence=0;
   function resetRange(){
     range={mode:'all',label:''};
     recheck();
   }
-  function recheck(){allConfirmed=false}
-  // Schema 1 deliberately has no dates or IDs. These are reasons to ask,
-  // never proof that any particular call belongs to the earlier run.
-  function needsReview(b){
-    if(range.mode!=='all'||allConfirmed||!b.n)return false;
-    const a=savedBaseline.totals;
-    return labels.version.length>1||labels.day.length>1 ||
-      (savedBaseline.cli&&labels.version[0]===savedBaseline.cli&&b.n>=a.n) ||
-      (a.n===b.n&&a.write===b.write&&a.read===b.read&&a.input===b.input);
+  function recheck(){confirmed=false}
+  function rangeName(){
+    const label=range.mode==='all'?modeName('all'):groupLabel(range.mode,range.label);
+    return range.only?label+' · '+range.only:label;
   }
   function discardPending(){sequence++;pending=null}
   function controls(){
@@ -1928,7 +2268,8 @@ const baselines=(()=>{
     const select=$('currentRange');
     ranges=[{mode:'all',label:''}];
     select.replaceChildren(new Option(modeName('all'),'0'));
-    for(const mode of ['version','day','week','half']){
+    for(const mode of modes){
+      if(mode==='half'&&!E.splitAt(scoped))continue;
       if(mode!==range.mode&&(labels[mode].length<2||scoped.length<2))continue;
       const group=document.createElement('optgroup');
       group.label=modeName(mode);
@@ -1940,15 +2281,22 @@ const baselines=(()=>{
       select.append(group);
     }
     let i=ranges.findIndex(r=>r.mode===range.mode&&r.label===range.label);
+    if(range.only&&i>=0){
+      i=ranges.length;
+      const prefix=range.mode==='week'?L('周 · ','Week · '):'';
+      select.append(new Option(prefix+rangeName(),String(i)));
+      ranges.push(range);
+    }
     if(i<0){
       i=ranges.length;
-      const option=new Option(groupLabel(range.mode,range.label),String(i));
+      const option=new Option(rangeName(),String(i));
       option.disabled=true;
       select.append(option);
       ranges.push(range);
     }
     select.setAttribute('aria-invalid',String(!scoped.length||select.options[i].disabled));
     select.value=String(i);
+    select.title=select.options[i].text;
     select.disabled=ranges.length===1;
     controls();
   }
@@ -1961,8 +2309,16 @@ const baselines=(()=>{
     recheck();rangeOptions();compare();
     $('currentRange').focus({preventScroll:true});
   });
+  on('onlyVersion',()=>{
+    const only=comparison.risk?.alternative;
+    if(!only)return;
+    // A version shortcut must not silently widen a selected day or week.
+    range=range.mode==='all'?{mode:'version',label:only}:{...range,only};
+    recheck();rangeOptions();compare();
+    $('currentRange').focus({preventScroll:true});
+  });
   on('useAll',()=>{
-    allConfirmed=true;
+    confirmed=true;
     compare();
     $($('currentRange').disabled?'savedA':'currentRange').focus({preventScroll:true});
   });
@@ -1976,14 +2332,15 @@ const baselines=(()=>{
   on('exitBaseline',exit);
   const scopeOf=(mode,label)=>mode==='half'?label:mode;
   function options(){
+    if(copies.unresolved())return [];
     const items=[];
     const mode=comparison.mode;
-    if(!savedBaseline&&scoped.length===1)
+    if(!savedBaseline&&(scoped.length===1||comparison.unsplit))
       return [{key:'all',name:modeName('all'),scope:'all',rows:scoped}];
     for(const key of savedBaseline?['B']:['B','A']){
       if(!sets[key].length)continue;
       const label=savedBaseline?range.label:groupLabels[+$(key.toLowerCase()).value];
-      const name=mode==='all'?modeName('all'):groupLabel(mode,label);
+      const name=savedBaseline?rangeName():groupLabel(mode,label);
       items.push({key,name:groupName(key)+' · '+name,scope:scopeOf(mode,label),rows:sets[key],stats:stats[key]});
     }
     if(scoped.length&&!items.some(item=>item.rows.length===scoped.length))
@@ -2004,7 +2361,7 @@ const baselines=(()=>{
       ${items.length?`<label class="select sourceSelect"><select id="snapshotScope" aria-label="${L('保存范围','Range to save')}"></select></label>
         <div class="saveSummary" id="saveSummary" role="status"></div>
         <button class="primary" id="saveSnapshot">${icon('download')}${synthetic?L('下载示例快照','Download demo snapshot'):L('下载基线快照','Download snapshot')}</button>`:
-        `<p>${L('当前无可保存记录，请调整项目或模型。','No calls to save. Change the project or model filter.')}</p>`}
+        `<p>${copies.unresolved()?L('请先核对疑似副本，再保存本次快照。','Review suspected copies before saving this run.'):L('当前无可保存记录，请调整项目或模型。','No calls to save. Change the project or model filter.')}</p>`}
       <section class="snapshotLoad" id="snapshotLoad">
         <h3>${L('载入历史快照','Load a saved baseline')}</h3>
         <p>${L('选择或拖入 CacheDiff 的 JSON 快照。先预览，再将它作为 A 组。','Choose or drop a CacheDiff JSON snapshot here. Preview it before using it as group A.')}</p>
@@ -2020,6 +2377,7 @@ const baselines=(()=>{
         const s=item.stats??=E.stats(item.rows);
         $('saveSummary').textContent=(synthetic?L('合成示例 · ','Synthetic demo · '):'')+callCount(s.n)+
           ' · '+L('单次平均 ','Mean ')+fmt(s.avg)+' tokens'+
+          (comparison.review?L('。B 的复测范围尚未确认，保存前请核对是否含旧调用。',' · B is unconfirmed. Check for older calls before saving.'):'')+
           (s.n===1?L('。仅有一条记录，汇总将显示该次用量。',' · With one call, the totals reveal its usage.'):'');
       };
       select.onchange=summarize;
@@ -2101,14 +2459,136 @@ const baselines=(()=>{
   }
   on('baseline',()=>show());
   on('savedA',()=>preview(savedBaseline,true));
-  return {controls,rangeOptions,resetRange,recheck,needsReview,discardPending,
-    get range(){return range},get pending(){return pending},get allConfirmed(){return allConfirmed}};
+  return {controls,rangeOptions,rangeName,resetRange,recheck,discardPending,
+    get range(){return range},get pending(){return pending},get confirmed(){return confirmed}};
+})();
+</script>
+<script>'use strict';
+// Exact usage matches with a weak identity are review candidates, not proof.
+// Keep the decision local to this import. Files on disk are never changed.
+const copies=(()=>{
+  let original,excluded;
+  function init(){
+    original=db.quality.suspects.length?db.rows:null;
+    excluded=null;
+  }
+  const unresolved=()=>!!original&&excluded===null;
+  function render(){
+    $('copyReview').hidden=!original;
+    if(!original){
+      $('copySummary').textContent='';
+      return;
+    }
+    const n=fmt(db.quality.suspects.length);
+    const state=unresolved()?L('暂时计入用量，核对后再显示差额和导出。','Included provisionally. Review before comparing or exporting.'):
+      excluded.size?L(`已排除 ${fmt(excluded.size)} 条。仅影响本次分析。`,`Excluded ${fmt(excluded.size)} for this analysis only.`):
+      L('已全部保留。仅影响本次分析。','Kept all copies for this analysis.');
+    $('copySummary').textContent=L(`发现 ${n} 条疑似副本。`,`Suspected copies in this import: ${n}. `)+state;
+    $('reviewCopies').textContent=unresolved()?L('核对副本','Review copies'):L('更改选择','Change selection');
+  }
+  function selectedRows(omit){
+    if(!omit.size)return original;
+    // Preserve a missing-meter break even if its first following row is omitted.
+    const rows=[],interrupted=new Set();
+    for(let i=0;i<original.length;i++){
+      const r=original[i];
+      if(omit.has(i)){
+        if(r.afterMissing)interrupted.add(r.session);
+      }else rows.push(interrupted.delete(r.session)?{...r,afterMissing:true}:r);
+    }
+    return rows;
+  }
+  function difference(rows){
+    const sum=records=>records.length?records.reduce((n,r)=>n+r.write,0):null;
+    const current=filtered(rows);
+    const total=k=>sum(rowsFor(comparison.mode,groupLabels[+$(k).value],current));
+    const a=savedBaseline?stats.A.write:total('a');
+    const b=savedBaseline?sum(currentRows(current)):total('b');
+    return signed(a==null||b==null?null:b-a);
+  }
+  function apply(omit){
+    excluded=omit;
+    db.rows=E.annotate(selectedRows(omit));
+    // Every candidate matches the project, model, version and time of a
+    // surviving call. Keep the selection, invalidate all derived views.
+    db.fullPair=db.fullRange=db.mixes=null;
+    ledger.reset();
+    resetGroups();
+    modal.close();
+    $('reviewCopies').focus();
+  }
+  on('reviewCopies',()=>{
+    const candidates=db.quality.suspects;
+    const all=()=>new Set(candidates.map(c=>c.index));
+    let omit=excluded===null?all():new Set(excluded);
+    const pendingScope=comparison.review;
+    const kept=pendingScope?null:difference(original);
+    const size=5;
+    let page=0;
+    openPanel(L('核对疑似副本','Review suspected copies'),`
+      <p>${L('以下记录缺少消息 ID 和行 ID，但与另一条记录的会话、请求、时间和用量一致。同一请求可能有多次调用，请核对本机文件后再决定。原文件不会改变。',
+        'These rows lack message and row IDs but match another call’s session, request, timestamp and usage. A request may produce several calls. Check the files before deciding. The originals stay unchanged.')}</p>
+      <div id="copyDelta" role="status"></div>
+      <div class="copyPages" ${candidates.length<2?'hidden':''}>
+        <span>${L('勾选要排除的记录','Select rows to exclude')}</span>
+        <button class="plain" id="toggleCopies"></button>
+      </div>
+      <div id="copyList"></div>
+      <div class="copyPages" ${candidates.length<=size?'hidden':''}>
+        <button id="copiesPrev">${L('上一页','Previous')}</button><span id="copyPage"></span><button id="copiesNext">${L('下一页','Next')}</button>
+      </div>
+      <div class="actions"><button id="keepCopies">${L('全部保留','Keep all')}</button>
+      <button class="primary" id="excludeCopies"></button></div>`);
+    const location=r=>esc(files[r.file])+L(' · 第 '+fmt(r.no)+' 行',' · Line '+fmt(r.no));
+    const summarize=()=>{
+      const count=fmt(omit.size);
+      $('toggleCopies').textContent=omit.size===candidates.length?L('清空选择','Clear selection'):L('全部勾选','Select all');
+      $('excludeCopies').disabled=!omit.size;
+      $('excludeCopies').textContent=L(`排除勾选的 ${count} 条`,`Exclude selected (${count})`);
+      if(pendingScope){
+        $('copyDelta').textContent=L('请在核对副本后确认 B 组范围。','Confirm the B range after reviewing copies.');
+        return;
+      }
+      const preview=omit.size?difference(selectedRows(omit)):kept;
+      $('copyDelta').innerHTML=`<strong>${L('当前总差额','Net writes')} · B − A (tokens)</strong>
+        <div>${L('全部保留','Keep all')} <b>${kept}</b></div>
+        <div>${L('排除勾选项','Exclude selected')} <b>${preview}</b></div>`;
+    };
+    const show=()=>{
+      const start=page*size;
+      $('copyList').innerHTML=candidates.slice(start,start+size).map(({index,source})=>`
+        <label><input type="checkbox" value="${index}" ${omit.has(index)?'checked':''}>
+        <span><strong>${L('疑似副本','Possible copy')} · ${fmt(source.write)} tokens</strong>
+          <span>${location(original[index])}</span>
+          <small>${L('对照记录','Matching record')} · ${location(source)}</small></span></label>`).join('');
+      $('copiesPrev').disabled=!page;
+      $('copiesNext').disabled=start+size>=candidates.length;
+      $('copyPage').textContent=fmt(page+1)+' / '+fmt(Math.ceil(candidates.length/size));
+    };
+    $('copyList').onchange=e=>{
+      const i=+e.target.value;
+      if(e.target.checked)omit.add(i);
+      else omit.delete(i);
+      summarize();
+    };
+    const move=dir=>{page+=dir;show();$('copyList').querySelector('input').focus()};
+    $('toggleCopies').onclick=()=>{
+      omit=omit.size===candidates.length?new Set():all();
+      show();summarize();
+    };
+    $('copiesPrev').onclick=()=>move(-1);
+    $('copiesNext').onclick=()=>move(1);
+    $('excludeCopies').onclick=()=>apply(omit);
+    $('keepCopies').onclick=()=>apply(new Set());
+    show();summarize();
+  });
+  return {init,render,unresolved,get removed(){return excluded?.size??0}};
 })();
 </script>
 <script>'use strict';
 function canReport(){
   // One standalone call can still be shared without a directional claim.
-  return !!diff||(!savedBaseline&&scoped.length===1&&comparison.mode==='half');
+  return !copies.unresolved()&&(!!diff||(!savedBaseline&&scoped.length===1&&comparison.mode==='half'));
 }
 function report(){
   if(!canReport())return '';
@@ -2152,10 +2632,18 @@ function report(){
     lines.push(`A is an imported summary with ${savedBaseline.projects} project group(s) and ${savedBaseline.models} known model(s).`,
       'No individual A calls or identifiers are available. Mix matching is unavailable. Check workload comparability manually.');
     if(savedBaseline.caution)lines.push('A was saved from an import with missing or conflicting records.');
-    const choice=baselines.allConfirmed?'All filtered calls explicitly confirmed':
+    const all=baselines.range.mode==='all';
+    const choice=baselines.confirmed?(all?'All filtered calls explicitly confirmed':'Selected range explicitly confirmed'):
       baselines.range.mode==='all'?'All filtered calls (default)':'Range selected manually';
     lines.push(`B range: ${choice}. Saved summaries cannot verify whether calls overlap.`);
+    if(comparison.risk.same)lines.push(`${fmt(comparison.risk.same)} of ${fmt(stats.B.n)} B calls use the same CLI as A. This does not prove overlap.`);
+    if(comparison.versions.size>1)lines.push('B includes multiple version groups.');
+    if(comparison.risk.identical)lines.push('The usage totals match the baseline. Check for repeated data.');
   }
+  if(comparison.tied)lines.push('Calls with the same timestamp at the split were kept together.');
+  if(q.suspects.length)lines.push(`Suspected copies: ${q.suspects.length}, excluded: ${copies.removed} after local review (entire import).`);
+  if(q.inferred)lines.push(`Subagent roles inferred from filenames or folders: ${q.inferred} (entire import, before manual exclusions).`);
+  if(hasUnmarked())lines.push('Unknown roles are included in main totals.'+(savedBaseline?'':' Match mix pairs them only with other unknown roles.'));
   const counts=savedBaseline?comparison.coverage:{projects:projects.size,models:models.size};
   lines.push(`${savedBaseline?'B scope':'Scope'}: ${counts.projects} project group(s), ${counts.models} known model(s). Both main and subagent calls included when available.`,
     '','| Metric | A | B |','| --- | ---: | ---: |');
@@ -2197,7 +2685,7 @@ function report(){
       const outside=r.prev&&!sets.A.includes(r.prev)&&!sets.B.includes(r.prev);
       const pattern=outside?'outside':r.kind;
       const gap=outside?'—':r.gap??'—',prior=outside?'—':fmt(r.prev?.write);
-      lines.push(`| ${r.sub?'subagent':'main'} | ${pattern} | ${gap} | ${prior} | ${fmt(r.write)} | ${fmt(r.read)} | ${fmt(r.short)} / ${fmt(r.long)} |`);
+      lines.push(`| ${r.sub?'subagent':r.unmarked?'unknown':'main'} | ${pattern} | ${gap} | ${prior} | ${fmt(r.write)} | ${fmt(r.read)} | ${fmt(r.short)} / ${fmt(r.long)} |`);
     }
   }
   lines.push('','## '+metric(savedBaseline?'Checks for the current import':'Checks',savedBaseline?'本次导入核对范围':'核对范围'),`Files ${q.files}, duplicate rows merged ${q.duplicates}, conflicting snapshots ${q.conflict}, missing message and request IDs ${q.missingID}, invalid ${q.bad}, ignored ${q.ignored} (entire import).`,
@@ -2221,17 +2709,21 @@ on('export',()=>{
     'Prior writes, gaps and related patterns are hidden for calls outside the selection. Quality counts cover the entire import. Table filters do not affect exports.');
   const range=k=>{
     const name=savedBaseline?(k==='A'?(savedBaseline.cli||modeName(savedBaseline.scope)):
-      (baselines.range.mode==='all'?modeName('all'):groupLabel(comparison.mode,baselines.range.label))):
+      baselines.rangeName()):
       groupLabel(comparison.mode,groupLabels[+$(k.toLowerCase()).value]);
     const week=comparison.mode==='week'&&(!savedBaseline||k==='B')?L('周 · ','Week · '):'';
     return `<span><strong>${k} · ${week}${esc(name)}</strong> · ${callCount(stats[k].n)}</span>`;
   };
   const filters=['project','model'].filter(id=>$(id).value).map(id=>esc($(id).selectedOptions[0].text));
   const local=filters.length?`<small>${savedBaseline?L('B 组筛选','B filters'):L('筛选','Filters')} · ${filters.join(' · ')} · ${L('仅本机可见','Local only')}</small>`:'';
-  openPanel(L('导出脱敏报告','Export redacted report'),`<div class="reportRange">${range('A')}${range('B')}${local}</div>
-    <p>${scope} ${privacy}</p>
-    <p>${L('下方是分享内容，已省略项目、路径、时间戳、会话 ID、模型名和对话。','Review the text below. Project names, paths, timestamps, session IDs, model names and conversations are omitted.')}</p>
-    <textarea id="preview" aria-label="${L('报告预览','Report preview')}" readonly spellcheck="false"></textarea>
+  openPanel(L('导出脱敏报告','Export redacted report'),`<div class="reportContent" tabindex="0" role="region" aria-label="${L('核对分享内容','Check what you share')}">
+      <div class="reportRange">${range('A')}${range('B')}${local}</div>
+      <p>${scope}</p>
+      <details><summary>${L('报告省略了哪些信息？','What stays private?')}</summary>
+        <p>${L('不含项目名、路径、时间戳、会话 ID、模型名和对话。','Project names, paths, timestamps, session IDs, model names and conversations are omitted. ')}${privacy}</p>
+      </details>
+      <textarea id="preview" aria-label="${L('报告预览','Report preview')}" readonly spellcheck="false"></textarea>
+    </div>
     <div class="actions"><button data-act="copy">${L('复制报告','Copy report')}</button><button class="primary" data-act="save">${icon('download')}${L('下载 Markdown','Download Markdown')}</button></div>`,true);
   $('preview').value=report();
 });
@@ -2309,7 +2801,7 @@ const ledger=(()=>{
   }
 
   // Cache at most one role and one selected session per live comparison group.
-  // Paging only slices the existing ordered view. Never sort the timeline in place.
+  // Each page extends the existing ranking. Never sort the timeline in place.
   function viewFor(rows,role){
     let scope=cache.get(rows);
     if(!scope || scope.role!==role){
@@ -2333,15 +2825,10 @@ const ledger=(()=>{
     const orders=source.orders??={};
     let view=orders[tab]?.view;
     if(!view||orders[tab].sort!==sort||orders[tab].order!==order){
-      view=source[tab].slice();
       if(sort==='time'&&tab!=='sessions'){
-        if(order===-1)view.reverse();
-      }else if(sort==='write')view.sort((a,b)=>(a.write-b.write)*order||b.time-a.time);
-      else if(sort==='read')view.sort((a,b)=>{
-        if((a.read===null)!==(b.read===null))return a.read===null?1:-1;
-        return (a.read-b.read)*order||b.time-a.time;
-      });
-      else view.sort((a,b)=>(a[sort]-b[sort])*order||b.time-a.time);
+        // Session drill-down uses this chronological array to locate an anchor.
+        view=order===-1?source[tab].slice().reverse():source[tab];
+      }else view=E.ranked(source[tab],sort,order);
       orders[tab]={view,sort,order};
     }
     return {view,counts:{marked:source.marked.length,all:source.all.length,sessions:scope.count}};
@@ -2415,8 +2902,8 @@ const ledger=(()=>{
     $('records').innerHTML=n?`<table class="records ${type}" data-order-by="${sort}"><thead><tr>${headers}<th><span class="sr">${L('查看详情','Details')}</span></th></tr></thead><tbody>${activeRows.map(isRank?sessionLine:callLine).join('')}</tbody></table>`:
       `<div class="empty">${empty}</div>`;
     const unit=isRank?L('个会话',n===1?'session':'sessions'):L('条',n===1?'call':'calls');
-    $('pager').innerHTML=`<span role="status">${n?`${page*size+1}–${page*size+activeRows.length} / `:''}${fmt(n)} ${unit}</span>
-      ${tab==='marked'?`<button id="rules" class="plain">${L('大额写入规则','Flag rules')}</button>`:''}
+    $('pageStatus').textContent=`${n?`${page*size+1}–${page*size+activeRows.length} / `:''}${fmt(n)} ${unit}`;
+    $('pageControls').innerHTML=`${tab==='marked'?`<button id="rules" class="plain">${L('大额写入规则','Flag rules')}</button>`:''}
       ${isRank?`<small>${L('占比按所选组别和角色计算','Share of writes within this group and role')}</small>`:''}
       ${n>size?`<button id="prev" aria-label="${L('上一页','Previous page')}" ${!page?'disabled':''}>${icon('left')}</button><button id="next" aria-label="${L('下一页','Next page')}" ${(page+1)*size>=n?'disabled':''}>${icon('right')}</button>`:''}`;
   }
@@ -2462,8 +2949,11 @@ const ledger=(()=>{
     if(id==='rules')guide('rules');
     if(id==='prev'||id==='next'){
       state().page+=id==='prev'?-1:1;table();
-      ($(id).disabled?$(id==='prev'?'next':'prev'):$(id)).focus({preventScroll:true});
-      $('tabs').scrollIntoView({block:'nearest'});
+      const button=$(id).disabled?$(id==='prev'?'next':'prev'):$(id);
+      button.focus({preventScroll:true});
+      // A keyboard user can continue paging without losing the focus ring.
+      // Pointer users start at the first result on the new page.
+      (e.detail===0?button:$('tabs')).scrollIntoView({block:'nearest'});
     }
   });
   return {reset,compare,showRole,showSession,relabel};

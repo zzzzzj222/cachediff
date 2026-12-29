@@ -2,10 +2,10 @@
 const fs = require('node:fs');
 const path = require('node:path');
 const read = file => fs.readFileSync(path.join(__dirname,file),'utf8');
-let html=read('index.html');
+let html=read('index.html').replace('{{VERSION}}',require('../package.json').version);
 const assets={
   CSS:'style.css',ENGINE:'engine.js',DEMO:'demo.js',SNAPSHOT:'snapshot.js',LANGUAGE:'language.js',
-  APP:'app.js',PANELS:'panels.js',BASELINES:'baseline-ui.js',REPORT:'report.js',LEDGER:'ledger.js'
+  APP:'app.js',PANELS:'panels.js',BASELINES:'baseline-ui.js',COPIES:'copies.js',REPORT:'report.js',LEDGER:'ledger.js'
 };
 for (const [label,file] of Object.entries(assets)) {
   const marker='/*'+label+'*/';
