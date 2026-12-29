@@ -35,11 +35,11 @@ function guide(topic){
     ['runs',L('比较同一项目的两次运行','Compare two runs'),
       L('点击“导入日志”，选择 <code>~/.claude/projects/</code> 下一个项目目录，或多选 .jsonl 文件。Windows 通常在 <code>%USERPROFILE%\\.claude\\projects\\</code>。建议包含 subagents 目录。',
         'Choose Import logs and select .jsonl files or a project folder inside <code>~/.claude/projects/</code> or <code>%USERPROFILE%\\.claude\\projects\\</code>. Include subagents when possible.'),
-      L('选 A 作为基准，B 作为对比。可按客户端版本、本地日期或自然周分组，只有一个版本和日期时会按时间顺序平分调用。周一为一周的第一天。',
-        'Use A as the baseline and B as the current run. Group by version, local date or week starting on Monday. A single version and day defaults to chronological halves.')],
+      L('A 是基准，B 是对比。可按客户端版本、本地日期或周一开始的自然周分组。导入时只有一个版本和日期，就按时间顺序平分调用。筛选后缺少某组时，清除筛选或手动选择其他组别。',
+        'A is the baseline and B is the current run. Group by version, local date or week starting on Monday. A single version and day defaults to chronological halves. If filters leave one group empty, clear the filters or select another group.')],
     ['baseline',L('保存一次运行，日后复测','Save a run for later'),
-      L('打开“基线快照”，选择一个组或筛选后的全部调用，下载 JSON。下次导入新日志后打开这个文件，确认后将它用作 A。快照只保留汇总，无法查看 A 的调用或进行同类匹配。虚线是 A 的平均值。退出基线即可恢复原来的对比。',
-        'Open Baseline, select a group or all filtered calls and download a JSON file. Next time, import fresh logs and load this file as A. A snapshot contains totals only. The dashed line shows the saved mean. Session details and mix matching require the original logs. Remove the baseline to return to regular comparisons.')],
+      L('打开“基线快照”，选择一个组或筛选后的全部调用，下载 JSON。下次导入新日志后打开这个文件，用作 A。快照只有汇总，无法识别重复的历史调用。请在 B 选择复测日期或版本，确定没有旧调用时再使用全部。虚线是 A 的平均值。退出基线即可恢复原来的对比。',
+        'Open Baseline, select a group or all filtered calls and download a JSON file. Next time, load it as A. Only totals are saved, so overlap cannot be detected. Choose a retest date or version for B. Use all calls only if they belong to the retest. The dashed line shows the saved mean. Remove the baseline to restore the original comparison.')],
     ['sessions',L('定位写入集中的会话','Investigate a session'),
       L('选择“会话排行”，按写入总量、单次峰值或大额次数排序。点击会话可按时间检查本组调用，再点击任意一条核对文件与行号。明细筛选不会改变上方对比和导出范围。',
         'Select Sessions and sort by total writes, peak size or large writes. Open a session to see its timeline and select a call for its file and line. Table filters do not alter the comparison or report.')],
@@ -62,11 +62,11 @@ function guide(topic){
     ['rules',L('哪些记录会被标出','Understand large writes'),
       L('大额写入指写入至少 20,000 tokens 且占全部输入至少一半。相同会话和模型下，相邻两次大额写入相隔不超过 60 秒标为连续，间隔达到 5 分钟标为长间隔。标记仅供复核，不能证明缓存过期、内容相同或多扣费。',
         'A large write is at least 20,000 tokens and at least half of total input. For the same session and model, consecutive large writes up to 60 seconds apart are paired. A pause is at least five minutes. Neither label proves expiry, repeated content or an incorrect charge.'),
-      L('只统计 Claude Code 的 assistant 用量。优先按 message.id 去重，缺失时依次尝试 requestId、uuid、文件行号。有写入计数的快照优先，其次看输出量。点击标题旁的数据来源查看导入质量。',
-        'Only Claude Code assistant usage is counted. Deduplication uses message.id, then requestId, uuid, or file and line. A recorded write count takes priority, then a larger output count. Check the source beside the page title for details.')],
+      L('只统计 Claude Code 的 assistant 用量。按消息 ID 去重。缺少消息 ID 的副本仅在会话、请求和行 ID 能唯一对应时并入已知消息。优先保留有写入计数、输出更完整的记录。同优先级仍冲突的调用会排除。点击标题旁的文件数量可核对。',
+        'Only Claude Code assistant usage is counted. Messages are deduplicated by ID. A stripped copy needs a unique session, request and row ID match to join a known message. A recorded write count and more complete output take priority. Unresolved ties are excluded. Select the file count for details.')],
     ['privacy',L('哪些数据会保留','What stays on this device'),
-      L('应用只在本机读取文件。刷新或关闭页面后，日志和载入的快照会从页面清除。浏览器允许时，只记住你手动选择的语言。下载的文件会保留在本机，请在分享前核对内容。',
-        'Files are read locally. Reloading or closing the page clears the analysis and active baseline. The only browser preference saved, when possible, is a language you select. Downloads stay on disk. Review them before sharing.')]
+      L('文件只在本机读取。明细可查看整批日志的前序调用。报告只保留所选范围内的调用用量和前序信息，质量计数覆盖整批文件。分享前请核对预览。刷新或关闭页面会清空日志和快照。仅手动切换的语言会被记住，已下载文件仍保留在本机。',
+        'Files stay local. Details can show earlier calls from the whole import. Reports limit usage and prior calls to the selected range. Quality counts cover all files. Check the preview before sharing. Reloading clears the analysis and baseline. Only a language you select is remembered. Downloads stay on disk.')]
   ];
   const paragraphs=items=>items.map(s=>`<p>${s}</p>`).join('');
   if(topic){
@@ -81,6 +81,8 @@ function guide(topic){
 on('guide',()=>guide());on('method',()=>guide('method'));on('formula',()=>guide('formula'));
 on('dataInfo',()=>{
   const q=db.quality;
+  const source=r=>esc(files[r.file])+L(' · 第 '+fmt(r.no)+' 行',' · Line '+fmt(r.no))+' · '+fmt(r.write)+' tokens';
+  const examples=q.examples.map(pair=>`<p>${pair.map(source).join('<br>')}</p>`).join('');
   const desc=isDemo?L('以下是合成的 Claude Code 日志，包含三个版本及两组项目，可下载后重新导入测试。',
     'These synthetic Claude Code logs cover three versions and two projects. Download and reimport them to try the workflow.'):
     L('统计涵盖全部导入文件。关闭标签页或恢复示例会释放本次导入的数据。','Counts cover the entire import. Close this tab or restore the demo to clear imported data.');
@@ -88,8 +90,14 @@ on('dataInfo',()=>{
     kv([[L('JSONL 文件','JSONL files'),fmt(q.files)],[L('非空行','Non-empty lines'),fmt(q.lines)],
       [L('有效调用','Usable calls'),fmt(db.rows.length)],[L('其中输入信息不全','With partial inputs'),fmt(q.incompleteInput)],
       [L('缺少写入计数，已排除','Excluded missing writes'),fmt(q.missingWrite)],[L('合并的重复行','Duplicates merged'),fmt(q.duplicates)],
-      [L('其中用量冲突','Conflicting counts'),fmt(q.conflict)],[L('缺少消息及请求 ID 的行','Missing both IDs'),fmt(q.missingID)],
+      [L('其中跨标识合并的副本','Copies linked to messages'),fmt(q.linked)],
+      [L('不同的冲突用量','Conflicting readings'),fmt(q.conflict)],
+      [L('无法裁决的调用，已排除','Unresolved calls excluded'),fmt(q.unresolved)],
+      [L('归属不明的副本，已排除','Ambiguous copies excluded'),fmt(q.ambiguous)],
+      [L('缺少消息及请求 ID 的行','Missing both IDs'),fmt(q.missingID)],
       [L('忽略的非用量行','Non-usage lines'),fmt(q.ignored)],[L('损坏或无效的行','Invalid lines'),fmt(q.bad)]])+
+    (examples?`<h3>${L('冲突位置（最多 5 组）','Conflicting sources (up to 5 pairs)')}</h3>
+    <p>${L('同一调用的记录优先级相同，无法确认应采用哪条。当前结果已将其排除。请核对原始记录后重新导入。','Equally ranked copies disagree. These calls are excluded. Check the original records and reimport the correct files.')}</p>${examples}`:'')+
     `<p>${L('不支持导出的聊天文本、其他工具的日志或整个账单。缺失用量的记录无法计入，缺少 ID 时可能重复统计。超过 12,582,912 个 UTF-16 码元的单行会跳过。','Chat exports, other tools and bills are unsupported. Missing IDs can cause duplicate counts. Lines longer than 12,582,912 UTF-16 code units are skipped.')}</p>
     <button data-act="sample">${icon('download')}${L('下载示例 JSONL','Download demo JSONL')}</button>
     ${isDemo?'':`<button data-act="reset">${L('清除并恢复示例','Clear and restore demo')}</button>`}`);
@@ -100,8 +108,10 @@ function loader(message=''){
   openPanel(L('导入 Claude Code 日志','Import Claude Code logs'),`
     ${message?`<div role="alert">${esc(message)}</div>`:''}
     ${pending?`<p class="pending">${L('已选中基线。导入新日志后即可比较。取消将保留当前结果。','Baseline selected. Import fresh logs to compare, or cancel to keep the current result.')}</p>`:''}
-    <p>${L('选择 <code>~/.claude/projects/</code> 下的项目文件夹，或多选其中的 JSONL 文件。包含子代理日志时，角色对比会更完整。',
-      'Select a project folder under <code>~/.claude/projects/</code> or choose JSONL files. Include subagent logs for more complete role comparisons.')}</p>
+    <p>${L('选择一个项目文件夹，或多选 JSONL 文件。建议包含 subagents 子目录。',
+      'Choose a project folder or select JSONL files. Include the subagents folder when possible.')}</p>
+    <div class="logPaths"><span>Windows</span><code>%USERPROFILE%\\.claude\\projects\\</code>
+      <span>macOS / Linux</span><code>~/.claude/projects/</code></div>
     <div id="drop">${icon('upload')}<strong>${L('拖放 .jsonl 文件到这里','Drop .jsonl files here')}</strong>
       <div class="actions"><button class="primary" data-act="files">${L('选择文件','Choose files')}</button><button data-act="folder">${L('选择文件夹','Choose folder')}</button></div></div>
     <p>${L('文件只在本机读取。成功后替换当前数据，若导入失败则保留原结果。支持 UTF-8 格式的 .jsonl 和 .ndjson。',
@@ -140,6 +150,9 @@ function loadFiles(list){
     stop();
     const q=data.quality;
     if(q.mixed)return loader(L('本次同时选中了合成示例和真实日志，请分开导入。','This import mixes demo and real logs. Import them separately.'));
+    if(!data.rows.length&&q.unresolved)return loader(L(
+      `有 ${fmt(q.unresolved)} 次调用的记录互相冲突，无法确认用量。请核对文件后只导入可信的副本。原分析已保留。`,
+      `No usable calls. Conflicting copies of ${callCount(q.unresolved)} could not be resolved. Check the original files and import a trusted copy. Your previous analysis is unchanged.`));
     if(!data.rows.length)return loader(L(
       `没有可分析的 Claude Code 调用。缺少写入计数 ${q.missingWrite} 次，非用量记录 ${q.ignored} 条，损坏或无效记录 ${q.bad} 条。请检查日志格式。`,
       `No usable Claude Code calls. Missing write counts: ${q.missingWrite}. Non-usage lines: ${q.ignored}. Invalid lines: ${q.bad}. Check the log format.`));

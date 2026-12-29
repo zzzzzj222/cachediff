@@ -51,9 +51,9 @@ function callKinds(){
     idle:[L('间隔后大额写入','After a pause'),'clock',L(
       '距同一会话的上次记录至少 5 分钟。检查是否在等待长任务，并核对前一条的缓存期限。日志间隔无法证明缓存过期。',
       'At least five minutes passed since the last call in this session. Check for long-running work and inspect the previous cache duration. A pause alone cannot prove expiry.')],
-    gap:[L('记录缺失后写入','Missing prior count'),'file',L(
-      '同一会话上一条用量没有写入计数，无法判断两次大额写入是否连续。可补齐日志后复查。',
-      'The preceding call has no write count. Import a complete log to check if the large writes were consecutive.')],
+    gap:[L('前序用量不明','Prior count unavailable'),'file',L(
+      '上一条调用的写入量缺失或存在未解决的冲突，无法判断两次大额写入是否连续。请核对原始日志。',
+      'The preceding write count is missing or in conflict. Check the source logs before treating these writes as consecutive.')],
     unknown:[L('模型信息不全','Missing model'),'info',L(
       '本条为大额写入。当前或上一条记录缺少模型名，无法判断相邻调用是否使用了同一模型。',
       'This is a large write. A missing model name makes it impossible to confirm that both calls used the same model.')],
@@ -78,7 +78,11 @@ const choices=new Map();
 const on=(name,fn,event='click')=>$(name).addEventListener(event,fn);
 function setOptions(el,entries,selected){
   const fragment=document.createDocumentFragment();
-  for(const [value,label] of entries)fragment.append(new Option(label,value));
+  for(const [value,label,disabled] of entries){
+    const option=new Option(label,value);
+    option.disabled=!!disabled;
+    fragment.append(option);
+  }
   el.replaceChildren(fragment);
   if(selected!=null)el.value=selected;
 }
@@ -119,6 +123,7 @@ function start(data,sources,demo,baseline=null){
   resetGroups();
 }
 function resetGroups(){
+  baselines.recheck();
   const project=+$('project').value, model=+$('model').value;
   scoped=project||model?db.rows.filter(r=>(!project||r.project===project)&&(!model||r.model===db.models[model-1])):db.rows;
   if(scoped===db.rows&&db.labels)labels=db.labels;
@@ -138,21 +143,24 @@ function configureGroups(){
     compare();
     return;
   }
-  const enabled=['version','day','week','half'].filter(k=>labels[k].length>1);
+  const enabled=['version','day','week','half'].filter(k=>labels[k].length>1||choices.has(k));
   selectedMode??=enabled[0];
-  setOptions($('mode'),enabled.map(k=>[k,modeName(k)]),enabled.includes(selectedMode)?selectedMode:enabled[0]);
+  setOptions($('mode'),enabled.map(k=>[k,modeName(k)]),selectedMode);
   choose();
 }
 function groupOptions(mode){
-  return groupLabels.map((name,i)=>[i,groupLabel(mode,name)]);
+  return groupLabels.map((name,i)=>[i,groupLabel(mode,name),i>=labels[mode].length]);
 }
 function choose(){
   const mode=$('mode').value;
-  groupLabels=labels[mode];
-  const opts=groupOptions(mode),saved=choices.get(mode);
-  let a=groupLabels.indexOf(saved?.a), b=groupLabels.indexOf(saved?.b);
-  if(b<0)b=a===opts.length-1?opts.length-2:opts.length-1;
-  if(a<0)a=b===opts.length-1?opts.length-2:opts.length-1;
+  // Keep the user's pair even when filtering removes a group. A missing
+  // label stays selected but cannot be picked as a new comparison target.
+  const saved=choices.get(mode);
+  groupLabels=labels[mode].slice();
+  if(saved)for(const name of [saved.a,saved.b])if(!groupLabels.includes(name))groupLabels.push(name);
+  const opts=groupOptions(mode);
+  const a=saved?groupLabels.indexOf(saved.a):opts.length-2;
+  const b=saved?groupLabels.indexOf(saved.b):opts.length-1;
   setOptions($('a'),opts,a);
   setOptions($('b'),opts,b);
   compare();
@@ -175,8 +183,11 @@ function compare(){
     comparison={mode,count,coverage:Snapshot.coverage(sets.B),points:[[],E.bins(sets.B,count)]};
   }else{
     const mode=$('mode').value;
-    // Only the last two groups are kept. Swapping them requires no new scans.
-    const last=comparison?.mode===mode?comparison.groups:new Map();
+    // A filter changes the option indexes. Reuse groups only inside the
+    // active scope, or when returning to the last unfiltered pair. Holding
+    // one full pair also preserves its WeakMap-backed ordering and call mix.
+    const prior=comparison??(scoped===db.rows?db.fullPair:null);
+    const last=prior?.mode===mode?prior.groups:new Map();
     const groups=new Map();
     for(const k of ['a','b']){
       const i=+$(k).value;
@@ -198,13 +209,61 @@ function compare(){
     }
     const a=$('a').value,b=$('b').value;
     comparison={mode,groups,a,b,count,points:[groups.get(+a).points,groups.get(+b).points]};
+    if(scoped===db.rows)db.fullPair={mode,groups};
     if(!choices.has(mode))rememberGroups();
   }
   cachedMatch=null;
-  diff=E.breakdown(stats.A,stats.B);
+  comparison.review=!!savedBaseline&&baselines.needsReview(stats.B);
+  diff=comparison.review?null:E.breakdown(stats.A,stats.B);
   renderComparison();
   ledger.compare();
 }
+function renderScope(){
+  const {mode,review}=comparison;
+  const missing=[];
+  if(!savedBaseline){
+    for(const k of ['a','b']){
+      const unavailable=mode!=='half'&&!stats[k.toUpperCase()].n;
+      $(k).setAttribute('aria-invalid',String(unavailable));
+      if(unavailable)missing.push(k.toUpperCase()+' · '+groupLabel(mode,groupLabels[+$(k).value]));
+    }
+  }else if(!stats.B.n)missing.push('B · '+groupLabel(mode,baselines.range.label));
+  const empty=!scoped.length;
+  $('scopeReview').hidden=!review&&!empty&&!missing.length;
+  $('resetFilters').hidden=review||(!empty&&!missing.length);
+  $('useAll').hidden=!review;
+  $('recentDay').hidden=!review||labels.day.length<2;
+  let message='';
+  if(empty){
+    message=L('该项目和模型没有共同记录。请调整或清除筛选。','No calls match both filters. Change the project or model, or clear the filters.');
+  }else if(missing.length){
+    const names=missing.join(' · ');
+    message=L(`当前筛选下，${names} 没有记录。已暂停对比，请重新选择组别或清除筛选。`,
+      `No calls for ${names} with these filters. Comparison paused. Select another group or clear the filters.`);
+  }else if(review){
+    const n=callCount(stats.B.n),date=labels.day.at(-1);
+    const scopes=[];
+    if(labels.day.length>1)scopes.push(L(`跨 ${fmt(labels.day.length)} 天`,`${fmt(labels.day.length)} days`));
+    if(labels.version.length>1)scopes.push(L('含多个版本','multiple versions'));
+    const scope=scopes.length?L('，'+scopes.join('，'),' across '+scopes.join(' and ')):'';
+    message=L(`B 共 ${n}${scope}。可能含有 A 的旧调用，请先选择复测范围。`,
+      `B contains ${n}${scope}. It may include calls from A. Choose the retest range before comparing.`);
+    $('recentDay').textContent=L('仅选 ','Only ')+date;
+    $('useAll').textContent=L(`使用全部 ${n}`,`Use all ${n}`);
+  }
+  if(!review){$('recentDay').textContent='';$('useAll').textContent=''}
+  $('scopeText').textContent=message;
+  for(const id of ['a','b','currentRange']){
+    if(message&&($(id).getAttribute('aria-invalid')==='true'||(id==='currentRange'&&review)))
+      $(id).setAttribute('aria-describedby','scopeText');
+    else $(id).removeAttribute('aria-describedby');
+  }
+}
+on('resetFilters',()=>{
+  $('project').value=$('model').value='';
+  resetGroups();
+  $(savedBaseline?'savedA':'project').focus({preventScroll:true});
+});
 function renderComparison(){
   const {mode}=comparison;
   if(!savedBaseline){
@@ -214,25 +273,17 @@ function renderComparison(){
     }
   }
   const {A:a,B:b}=stats;
+  renderScope();
   const cautions=[];
-  if(!scoped.length)cautions.push(L('此项目和模型没有共同记录，请更换筛选条件。','No calls match both filters. Try a different project or model.'));
-  else if(!diff)cautions.push(L('只有一条调用，无法计算两组变化。可查看下方记录，或重新导入更多日志。','Only one call is available. Inspect it below, import more logs or load a saved baseline.'));
-  else {
+  if(scoped.length===1&&!savedBaseline&&mode==='half')cautions.push(L('只有一条调用，无法计算两组变化。可查看下方记录，或重新导入更多日志。','Only one call is available. Inspect it below, import more logs or load a saved baseline.'));
+  if(diff){
     if(Math.min(a.n,b.n)<10)cautions.push(L('至少一组不足 10 次调用，结果仅供排查。','At least one group has fewer than 10 calls. Treat changes as preliminary.'));
     if(mode==='half')cautions.push(L('按调用时间排序后平分记录，奇数时后半段多一条。','Calls are split in time order. The second half gets the extra call for an odd count.'));
     if(mode==='week')cautions.push(L('日期为本地周一，统计至周日。导入的日志可能只覆盖部分日期。','Weeks start on the Monday shown and end on Sunday, in local time. Logs may cover a partial week.'));
-    if(!savedBaseline&&mode==='version'&&groupLabels.length>2&&!isDemo)cautions.push(L('当前仅比较所选的两个版本。','Only the two selected versions are compared.'));
-    if(!savedBaseline&&!isDemo&&(!$('model').value&&db.models.length>1||!$('project').value&&db.projects.length>1))
-      cautions.push(L('可能包含不同的项目或模型，可展开“同类对比”核对。','Projects or models may differ. Open Match mix to check coverage.'));
+    if(!savedBaseline&&mode==='version'&&labels.version.length>2&&!isDemo)cautions.push(L('当前仅比较所选的两个版本。','Only the two selected versions are compared.'));
     if(savedBaseline?.caution)cautions.push(L('基线来源包含不完整或冲突记录。','The baseline source contained incomplete or conflicting records.'));
     if(savedBaseline){
       const c=comparison.coverage;
-      if(mode==='all'&&labels.version.length>1)
-        cautions.push(L('B 含多个版本。复测升级效果时，请在 B 中只选新版本，避免计入旧调用。',
-          'B includes multiple versions. To check an upgrade, select the new version in B to exclude earlier calls.'));
-      else if(mode==='all'&&labels.day.length>1&&['day','week'].includes(savedBaseline.scope))
-        cautions.push(L('B 覆盖多天。请在 B 中选择复测日期或自然周，避免计入历史调用。',
-          'B covers several days. Select the new day or week in B to exclude earlier calls.'));
       if(c.projects!==savedBaseline.projects||c.models!==savedBaseline.models)
         cautions.push(L(`项目组 / 已知模型数量不同（A 为 ${fmt(savedBaseline.projects)} / ${fmt(savedBaseline.models)}，B 为 ${fmt(c.projects)} / ${fmt(c.models)}）。请核对任务是否可比。`,
           `Project / known model counts differ (A ${fmt(savedBaseline.projects)} / ${fmt(savedBaseline.models)}, B ${fmt(c.projects)} / ${fmt(c.models)}). Check that the tasks are comparable.`));
@@ -242,24 +293,31 @@ function renderComparison(){
   if(!isDemo&&q.sample)cautions.push(L('包含合成示例，不能作为真实工单。','Contains synthetic data. Do not submit as a real incident.'));
   if(q.missingWrite)cautions.push(L(`整批导入有 ${fmt(q.missingWrite)} 次调用缺少写入计数，已排除。`,`Calls excluded across the import for missing write counts: ${fmt(q.missingWrite)}.`));
   if(q.incompleteInput)cautions.push(L(`有 ${fmt(q.incompleteInput)} 次调用缺少读取或新输入量，无法判断是否达到大额阈值。`,`Calls with missing input or read counts cannot be flagged (${fmt(q.incompleteInput)} across the import).`));
-  if(q.bad||q.missingID||q.conflict)cautions.push(L('部分记录不完整或存在冲突，请查看数据详情。','Some records are incomplete or inconsistent. Check the import details.'));
+  if(q.unresolved||q.ambiguous){
+    const skipped=[];
+    if(q.unresolved)skipped.push(fmt(q.unresolved)+L(' 次冲突调用',q.unresolved===1?' unresolved call':' unresolved calls'));
+    if(q.ambiguous)skipped.push(fmt(q.ambiguous)+L(' 条归属不明的副本',q.ambiguous===1?' ambiguous copy':' ambiguous copies'));
+    cautions.push(L(`整批已排除 ${skipped.join('和')}。结果仅覆盖剩余调用。点击文件数量查看详情。`,
+      `The import excluded ${skipped.join(' and ')}. Results cover the remaining calls. Select the file count for details.`));
+  }else if(q.bad||q.missingID||q.conflict)cautions.push(L('部分记录不完整或存在冲突，请查看数据详情。','Some records are incomplete or inconsistent. Check the import details.'));
   $('notice').textContent=cautions.join(' ');$('notice').hidden=!cautions.length;
-  $('export').disabled=!scoped.length;
+  $('export').disabled=!canReport();
   $('match').disabled=!diff;
   renderMatch();
   renderInsight();
-  const rate=diff&&a.avg?b.avg/a.avg-1:null;
+  const rate=diff?rateOf(a.avg,b.avg):null;
   const titleA=savedBaseline?L('A 基线均值','A Saved mean'):L('A 基准组','A Baseline');
   const titleB=L('B 对比组','B Current');
   $('avgs').innerHTML=`<div class="avgValue"><span>${fmt(b.avg)}</span> <small>tokens</small>
   ${rate===null?'':`<span class="change ${rate>0?'rise':''}"><span class="sr">${changeName(rate)}</span>${rate?icon(rate>0?'up':'down'):''}${pct(Math.abs(rate))}</span>`}</div>
   <div class="legend"><span><i></i>${titleA} <strong>${fmt(a.avg)}</strong></span><span><i></i>${titleB} <strong>${fmt(b.avg)}</strong></span></div>`;
-  const metrics=[[L('调用次数','Calls'),fmt(a.n),fmt(b.n)],[L('总写入','Total writes'),compact(a.write),compact(b.write)],
-    [L('子代理写入','Subagent writes'),compact(a.subWrite),compact(b.subWrite)],[L('缓存读取占比','Cache read share'),pct(a.fraction),pct(b.fraction)]];
+  const usage=(s,field)=>s.n?compact(s[field]):'—';
+  const metrics=[[L('调用次数','Calls'),fmt(a.n),fmt(b.n)],[L('总写入','Total writes'),usage(a,'write'),usage(b,'write')],
+    [L('子代理写入','Subagent writes'),usage(a,'subWrite'),usage(b,'subWrite')],[L('缓存读取占比','Cache read share'),pct(a.fraction),pct(b.fraction)]];
   const bars=diff?[[L('调用次数变化','Call count'),diff.amount],[L('单次写入变化','Writes per call'),diff.intensity]]:[];
   const scale=Math.max(1,...bars.map(x=>Math.abs(x[1])));
   $('decomp').innerHTML=`<div class="total">${signed(diff?.total)} <small>tokens</small></div>
-  <div class="impact">${bars.map(([name,v])=>`<div><span>${name}</span><i><em style="width:${Math.abs(v)/scale*100}%"></em></i><strong>${signed(v)}</strong></div>`).join('')||`<p>${L('需要两组记录才能计算变化。','Two groups are needed to calculate a change.')}</p>`}</div>
+  <div class="impact">${bars.map(([name,v])=>`<div><span>${name}</span><i><em style="width:${Math.abs(v)/scale*100}%"></em></i><strong>${signed(v)}</strong></div>`).join('')||`<p>${comparison.review?L('请先确认 B 的复测范围。','Confirm the range for B first.'):L('需要两组记录才能计算变化。','Two groups are needed to calculate a change.')}</p>`}</div>
   <table class="metrics"><thead><tr><th>${L('指标','Metric')}</th><th>${L('A 基准组','A Baseline')}</th><th>${titleB}</th></tr></thead><tbody>${metrics.map(([k,x,y])=>`<tr><td>${k}</td><td>${x}</td><td>${y}</td></tr>`).join('')}</tbody></table>`;
   graph();
 }
@@ -310,12 +368,36 @@ on('language',()=>{
 });
 
 function matched(){
-  return cachedMatch??=E.matchedMeans(sets.A,sets.B,db.names);
+  return cachedMatch??=E.matchedMeans(sets.A,sets.B,db.names,db.mixes??=new WeakMap());
+}
+function rateOf(a,b){
+  if(!a||b==null)return null;
+  const change=b/a-1;
+  return Math.abs(change)<1e-12?0:change;
+}
+const rateLabel=rate=>rate==null?L('基准均值为零','Zero baseline'):
+  changeName(rate)+(rate?' '+pct(Math.abs(rate)):'');
+function renderMatchSummary(m){
+  const raw=rateOf(stats.A.avg,stats.B.avg),adjusted=rateOf(m.avgA,m.avgB);
+  const opposite=raw*adjusted<0;
+  const coverage=(n,total)=>n===total?'100%':!n?'0%':n/total<.0005?'&lt;0.1%':
+    n/total>=.9995?'&gt;99.9%':pct(n/total);
+  const label=m.nA?rateLabel(adjusted):L('无匹配调用','No shared calls');
+  const detail=opposite?L(`原始均值${rateLabel(raw)}，按 A 组构成复算后方向相反。请核对项目、模型和角色占比。`,
+    `Raw mean ${rateLabel(raw)}. The direction reverses with A’s mix. Check project, model and role shares.`):'';
+  $('match').innerHTML=`<span class="mixLink">${L('同类对比','Match mix')}${icon('right')}</span>
+    <span class="mixResult">${m.nA?L('按 A 组构成 ','With A’s mix '):''}<strong>${label}</strong></span>
+    <span class="mixCoverage">${L('覆盖率','Coverage')} · A ${coverage(m.nA,stats.A.n)} · B ${coverage(m.nB,stats.B.n)}</span>
+    ${detail?`<span class="mixNote">${detail}</span>`:''}`;
 }
 function renderMatch(){
-  const panel=$('matched');
-  if(!diff||savedBaseline)$('match').setAttribute('aria-expanded','false');
-  panel.hidden=$('match').getAttribute('aria-expanded')!=='true';
+  const panel=$('matched'),button=$('match');
+  button.hidden=!diff||!!savedBaseline;
+  if(button.hidden){
+    button.setAttribute('aria-expanded','false');
+    button.replaceChildren();
+  }else renderMatchSummary(matched());
+  panel.hidden=button.getAttribute('aria-expanded')!=='true';
   if(panel.hidden){panel.replaceChildren();return}
   const m=matched();
   if(!m.nA){
@@ -325,8 +407,7 @@ function renderMatch(){
   }
   const limit=5;
   const coverage=(n,total)=>fmt(n)+' / '+callCount(total)+' ('+pct(n/total)+')';
-  const change=m.avgA?m.avgB/m.avgA-1:null;
-  const trend=change===null?'':changeName(change)+(change?' '+pct(Math.abs(change)):'');
+  const trend=rateLabel(rateOf(m.avgA,m.avgB));
   const thin=m.groups.some(g=>Math.min(g.a.n,g.b.n)<10);
   const row=g=>`<tr>
     <td><strong title="${esc(projectName(g.project))}">${esc(projectName(g.project))}</strong>
@@ -345,6 +426,15 @@ function renderMatch(){
 on('match',()=>{
   $('match').setAttribute('aria-expanded',$('matched').hidden?'true':'false');
   renderMatch();
+  if(!$('matched').hidden)$('matched').scrollIntoView({block:'nearest'});
+});
+function hideTip(){
+  if(!$('tip')||$('tip').hidden)return;
+  $('tip').hidden=true;
+  $('cursor').replaceChildren();
+}
+document.addEventListener('keydown',event=>{
+  if(event.key==='Escape'&&!$('panel').open)hideTip();
 });
 function graph(){
   const el=$('graph'), width=el.clientWidth, height=el.clientHeight;
@@ -410,15 +500,20 @@ function graph(){
     tip.style.left=Math.max(0,Math.min(width-tip.offsetWidth,px>width/2?px-tip.offsetWidth-12:px+12))+'px';
     hit.setAttribute('aria-label',tip.innerText.replaceAll('\n',', ')+'. '+keys);
   }
-  const hide=()=>{tip.hidden=true;$('cursor').innerHTML=''};
   hit.onpointermove=ev=>{
+    // The readout floats over the plot. Moving onto its text should keep
+    // the current segment in view instead of choosing a point behind it.
+    if(!tip.hidden&&ev.pointerType==='mouse'){
+      const t=tip.getBoundingClientRect();
+      if(ev.clientX>=t.left&&ev.clientX<t.right&&ev.clientY>=t.top&&ev.clientY<t.bottom)return;
+    }
     const box=el.getBoundingClientRect();
     const segment=Math.max(0,Math.min(count-1,Math.round((ev.clientX-box.left-left)*(count-1)/(right-left))));
     const dy=ev.clientY-box.top;
     series=A[segment]&&(!B[segment]||Math.abs(dy-y(A[segment].value))<Math.abs(dy-y(B[segment].value)))?'A':'B';
     show(segment);
   };
-  hit.onpointerleave=hide;hit.onblur=hide;
+  hit.onpointerleave=hideTip;hit.onblur=hideTip;
   hit.onfocus=()=>show(idx);
   hit.onkeydown=ev=>{
     if(ev.key==='ArrowUp'||ev.key==='ArrowDown'){

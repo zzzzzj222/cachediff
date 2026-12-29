@@ -31,6 +31,7 @@ Scope: 2 project group(s), 2 known model(s). Both main and subagent calls includ
 ## Like-for-like comparison / 同类对比
 Matched calls / 匹配调用 · A 432 / 432, B 528 / 528.
 Writes per call / 每次平均写入 · A 5,801, B 14,211 tokens using A's matched call mix.
+Raw mean / 原始均值 增加 147.5% · Mean with A's mix / 按 A 组构成复算 增加 145.0%.
 Only shared project, model and role combinations with known identifiers are included. Tasks may still differ.
 
 ## B · Largest flagged writes (up to 10)
@@ -62,8 +63,9 @@ Only shared project, model and role combinations with known identifiers are incl
 ## Checks / 核对范围
 Files 1, duplicate rows merged 59, conflicting snapshots 0, missing message and request IDs 0, invalid 0, ignored 0 (entire import).
 Missing write count (excluded): 0. Missing read or uncached input (kept, ineligible for flags): 0. Counts cover the entire import. A dash indicates unavailable data.
-Deduplicated by message ID, then request ID, UUID or file line. A large write is ≥20,000 tokens and ≥50% of total input. Pair = consecutive large writes within 60s. Idle = gap ≥300s. First = first observed. Switch = model changed. Burst = other large write.
-Gap = prior call missing a write count. Unknown = missing model information. Prior calls are from the same observed session across the full import. The 5m and 1h columns include only explicitly logged durations.
+Copies linked by session, request and row IDs: 0. Unresolved calls excluded: 0. Ambiguous copies excluded: 0.
+Deduplication prefers message IDs. A large write is ≥20,000 tokens and ≥50% of total input. Pair = consecutive large writes within 60s. Idle = gap ≥300s. First = first observed. Switch = model changed. Burst = other large write.
+Outside = prior call outside the selected data. Its write count, interval and dependent classification are withheld. Gap = preceding write unavailable. Unknown = missing model information. The 5m and 1h columns include only explicitly logged durations.
 
 Can you check the request mix and cache behavior against a matched run? These observations do not prove a cache miss, a client regression or a billing error.
 请用同一项目、模型和相近任务复测。写入量无法换算订阅额度或账单。

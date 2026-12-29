@@ -6,7 +6,11 @@ const { tmpdir } = require('node:os');
 const { join, resolve } = require('node:path');
 const { pathToFileURL } = require('node:url');
 const { strict: assert } = require('node:assert');
-const n=100000;
+const n=Number(process.env.CACHEDIFF_ROWS||100000);
+assert([100000,300000].includes(n),'CACHEDIFF_ROWS must be 100000 or 300000');
+const copies=process.env.CACHEDIFF_COPIES||'none';
+assert(['none','exact','stripped'].includes(copies),'CACHEDIFF_COPIES must be none, exact or stripped');
+const ids=process.env.CACHEDIFF_IDS==='1'||copies!=='none';
 function sample(path) {
   let buffer='', seed=29;
   for(let i=0;i<n;i++) {
@@ -17,7 +21,12 @@ function sample(path) {
       version:i<n/2?'1.0.0':'1.1.0',isSidechain:sub,agentId:sub?'worker':undefined,
       message:{id:'msg_'+i,model:'claude-opus-4-6',role:'assistant',
         usage:{input_tokens:200,output_tokens:400,cache_read_input_tokens:seed%7000,cache_creation_input_tokens:write}}};
+    if(ids){r.requestId='req-'+i;r.uuid='example-row-'+i}
     buffer+=JSON.stringify(r)+'\n';
+    if(copies!=='none'){
+      if(copies==='stripped')delete r.message.id;
+      buffer+=JSON.stringify(r)+'\n';
+    }
     if(i%1000===999){appendFileSync(path,buffer);buffer=''}
   }
   if(buffer)appendFileSync(path,buffer);
@@ -37,8 +46,8 @@ async function run(browser,html,file) {
     });
     await page.locator('#files').setInputFiles(file);
     await page.waitForFunction(()=>window.readyTime);
-    assert.equal(await page.locator('[data-tab=all] span').textContent(),'50,000');
-    return await page.evaluate(()=>{
+    assert.equal(await page.locator('[data-tab=all] span').textContent(),(n/2).toLocaleString('en-US'));
+    return await page.evaluate(n=>{
       const click=sel=>{
         const btn=document.querySelector(sel), t=performance.now();
         if(!btn||btn.disabled)throw Error('Benchmark action unavailable: '+sel);
@@ -55,10 +64,21 @@ async function run(browser,html,file) {
         click('[data-tab=marked]');
         return click('[data-tab=all]');
       });
+      const filter=(index,expected)=>{
+        const select=document.querySelector('#project'),t=performance.now();
+        select.selectedIndex=index;
+        select.dispatchEvent(new Event('change',{bubbles:true}));
+        void document.body.offsetHeight;
+        const elapsed=performance.now()-t;
+        const count=document.querySelector('[data-tab=all] span').textContent;
+        if(count!==expected.toLocaleString('en-US'))throw Error('Unexpected filter count: '+count);
+        return +elapsed.toFixed(1);
+      };
+      const filterMs=filter(1,n/4),clearFilterMs=filter(0,n/2);
       const median=ns=>+ns.sort((a,b)=>a-b)[Math.floor(ns.length/2)].toFixed(1);
       return {importMs:Math.round(window.readyTime),firstSortMs:+first.toFixed(1),pageMs:median(pages),
-        swapMs:median(swaps),reopenMs:median(reopen)};
-    });
+        swapMs:median(swaps),reopenMs:median(reopen),filterMs,clearFilterMs};
+    },n);
   } finally {await page.close()}
 }
 async function main() {
@@ -68,9 +88,9 @@ async function main() {
   try {
     browser=await chromium.launch({executablePath:process.env.CHROMIUM_PATH});
     sample(file);
-    console.log({browser:browser.version(),rows:n,bytes:statSync(file).size});
+    console.log({browser:browser.version(),calls:n,rows:copies==='none'?n:2*n,ids,copies,bytes:statSync(file).size});
     const variants=process.argv.length>2?process.argv.slice(2):['CacheDiff.html'];
-    for(let i=0;i<3;i++)for(const html of variants){
+    for(let i=0;i<3;i++)for(const html of i%2?[...variants].reverse():variants){
       console.log(html,JSON.stringify(await run(browser,html,file)));
     }
   } finally {

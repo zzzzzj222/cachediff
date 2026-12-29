@@ -1,5 +1,10 @@
 'use strict';
+function canReport(){
+  // One standalone call can still be shared without a directional claim.
+  return !!diff||(!savedBaseline&&scoped.length===1&&comparison.mode==='half');
+}
 function report(){
+  if(!canReport())return '';
   const q=db.quality;
   const projects=new Set(),models=new Set();
   const topRows={A:[],B:[]};
@@ -40,6 +45,9 @@ function report(){
     lines.push(`A is an imported summary with ${savedBaseline.projects} project group(s) and ${savedBaseline.models} known model(s).`,
       'No individual A calls or identifiers are available. Mix matching is unavailable. Check workload comparability manually.');
     if(savedBaseline.caution)lines.push('A was saved from an import with missing or conflicting records.');
+    const choice=baselines.allConfirmed?'All filtered calls explicitly confirmed':
+      baselines.range.mode==='all'?'All filtered calls (default)':'Range selected manually';
+    lines.push(`B range: ${choice}. Saved summaries cannot verify whether calls overlap.`);
   }
   const counts=savedBaseline?comparison.coverage:{projects:projects.size,models:models.size};
   lines.push(`${savedBaseline?'B scope':'Scope'}: ${counts.projects} project group(s), ${counts.models} known model(s). Both main and subagent calls included when available.`,
@@ -64,8 +72,11 @@ function report(){
     lines.push('','## '+metric('Like-for-like comparison','同类对比'),
       `${metric('Matched calls','匹配调用')} · A ${fmt(m.nA)} / ${fmt(stats.A.n)}, B ${fmt(m.nB)} / ${fmt(stats.B.n)}.`);
     if(m.nA){
+      const raw=rateOf(stats.A.avg,stats.B.avg),adjusted=rateOf(m.avgA,m.avgB);
       lines.push(`${metric('Writes per call','每次平均写入')} · A ${fmt(m.avgA)}, B ${fmt(m.avgB)} tokens using A's matched call mix.`,
+        `${metric('Raw mean','原始均值')} ${rateLabel(raw)} · ${metric("Mean with A's mix",'按 A 组构成复算')} ${rateLabel(adjusted)}.`,
         'Only shared project, model and role combinations with known identifiers are included. Tasks may still differ.');
+      if(raw*adjusted<0)lines.push(L('两种口径的变化方向相反，请核对调用构成。','The changes point in opposite directions. Check the call mix.'));
       if(m.groups.some(g=>Math.min(g.a.n,g.b.n)<10))lines.push('At least one matched combination has fewer than 10 calls in one group.');
     }else lines.push('No shared combination with known project and model in the same role.');
   }
@@ -73,12 +84,20 @@ function report(){
     const top=topRows[s];
     if(!top.length)continue;
     lines.push('',`## ${s} · Largest flagged writes (up to 10)`,'','| Role | Pattern | Gap (s) | Prior write | Write | Read | 5m / 1h writes |','| --- | --- | ---: | ---: | ---: | ---: | ---: |');
-    for(const r of top)lines.push(`| ${r.sub?'subagent':'main'} | ${r.kind} | ${r.gap??'—'} | ${fmt(r.prev?.write)} | ${fmt(r.write)} | ${fmt(r.read)} | ${fmt(r.short)} / ${fmt(r.long)} |`);
+    for(const r of top){
+      // At most 20 predecessors. Check row identity against the selected
+      // sets, never the whole session or the table's transient role filter.
+      const outside=r.prev&&!sets.A.includes(r.prev)&&!sets.B.includes(r.prev);
+      const pattern=outside?'outside':r.kind;
+      const gap=outside?'—':r.gap??'—',prior=outside?'—':fmt(r.prev?.write);
+      lines.push(`| ${r.sub?'subagent':'main'} | ${pattern} | ${gap} | ${prior} | ${fmt(r.write)} | ${fmt(r.read)} | ${fmt(r.short)} / ${fmt(r.long)} |`);
+    }
   }
   lines.push('','## '+metric(savedBaseline?'Checks for the current import':'Checks',savedBaseline?'本次导入核对范围':'核对范围'),`Files ${q.files}, duplicate rows merged ${q.duplicates}, conflicting snapshots ${q.conflict}, missing message and request IDs ${q.missingID}, invalid ${q.bad}, ignored ${q.ignored} (entire import).`,
     `Missing write count (excluded): ${q.missingWrite}. Missing read or uncached input (kept, ineligible for flags): ${q.incompleteInput}. Counts cover the entire import. A dash indicates unavailable data.`,
-    'Deduplicated by message ID, then request ID, UUID or file line. A large write is ≥20,000 tokens and ≥50% of total input. Pair = consecutive large writes within 60s. Idle = gap ≥300s. First = first observed. Switch = model changed. Burst = other large write.',
-    'Gap = prior call missing a write count. Unknown = missing model information. Prior calls are from the same observed session across the full import. The 5m and 1h columns include only explicitly logged durations.','',
+    `Copies linked by session, request and row IDs: ${q.linked}. Unresolved calls excluded: ${q.unresolved}. Ambiguous copies excluded: ${q.ambiguous}.`,
+    'Deduplication prefers message IDs. A large write is ≥20,000 tokens and ≥50% of total input. Pair = consecutive large writes within 60s. Idle = gap ≥300s. First = first observed. Switch = model changed. Burst = other large write.',
+    'Outside = prior call outside the selected data. Its write count, interval and dependent classification are withheld. Gap = preceding write unavailable. Unknown = missing model information. The 5m and 1h columns include only explicitly logged durations.','',
     'Can you check the request mix and cache behavior against a matched run? These observations do not prove a cache miss, a client regression or a billing error.',
     L('请用同一项目、模型和相近任务复测。写入量无法换算订阅额度或账单。','Repeat a similar task with the same project and model. Token counts cannot establish subscription usage or charges.'));
   if(Math.min(stats.A.n,stats.B.n)<10)lines.push('Small sample: fewer than 10 calls in at least one group.');
@@ -86,13 +105,25 @@ function report(){
 }
 
 on('export',()=>{
-  const scope=savedBaseline?
+  if(!canReport())return;
+  const scope=!diff?L('只有一次调用，报告列出用量，无法计算变化。','Only one call is available. The report shows its usage without a comparison.'):savedBaseline?
     L('包含快照 A、当前 B 的汇总与 B 组最多 10 条标记记录。快照无法用于同类匹配。',
       'Includes the saved A summary, current B totals and up to 10 flagged B calls. The saved summary cannot be matched by workload.'):
     L('包含 A、B 两组统计、同类对比与各组最大的 10 条标记记录。','Includes both groups, matched averages and up to 10 flagged calls per group.');
-  const privacy=L('明细区的角色和会话筛选不影响报告。保留常规版本号、间隔和用量，省略项目名、路径、时间戳、会话 ID、模型名及对话。分享前请检查预览。',
-    ' Table filters do not affect the report. It keeps standard versions, gaps and counts. It omits project names, paths, timestamps, session IDs, model names and conversations. Check the preview before sharing.');
-  openPanel(L('导出脱敏报告','Export redacted report'),`<p>${scope+privacy}</p>
+  const privacy=L('上一条调用超出范围时，隐藏其用量、间隔和相关分类。质量计数覆盖整批文件。明细区筛选不影响导出。',
+    'Prior writes, gaps and related patterns are hidden for calls outside the selection. Quality counts cover the entire import. Table filters do not affect exports.');
+  const range=k=>{
+    const name=savedBaseline?(k==='A'?(savedBaseline.cli||modeName(savedBaseline.scope)):
+      (baselines.range.mode==='all'?modeName('all'):groupLabel(comparison.mode,baselines.range.label))):
+      groupLabel(comparison.mode,groupLabels[+$(k.toLowerCase()).value]);
+    const week=comparison.mode==='week'&&(!savedBaseline||k==='B')?L('周 · ','Week · '):'';
+    return `<span><strong>${k} · ${week}${esc(name)}</strong> · ${callCount(stats[k].n)}</span>`;
+  };
+  const filters=['project','model'].filter(id=>$(id).value).map(id=>esc($(id).selectedOptions[0].text));
+  const local=filters.length?`<small>${savedBaseline?L('B 组筛选','B filters'):L('筛选','Filters')} · ${filters.join(' · ')} · ${L('仅本机可见','Local only')}</small>`:'';
+  openPanel(L('导出脱敏报告','Export redacted report'),`<div class="reportRange">${range('A')}${range('B')}${local}</div>
+    <p>${scope} ${privacy}</p>
+    <p>${L('下方是分享内容，已省略项目、路径、时间戳、会话 ID、模型名和对话。','Review the text below. Project names, paths, timestamps, session IDs, model names and conversations are omitted.')}</p>
     <textarea id="preview" aria-label="${L('报告预览','Report preview')}" readonly spellcheck="false"></textarea>
     <div class="actions"><button data-act="copy">${L('复制报告','Copy report')}</button><button class="primary" data-act="save">${icon('download')}${L('下载 Markdown','Download Markdown')}</button></div>`,true);
   $('preview').value=report();

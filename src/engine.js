@@ -3,7 +3,8 @@
 const CacheEngine = (() => {
   const fields = ['input','output','write','read','short','long'];
   const earliest=Date.UTC(1000,0,2),latest=Date.UTC(9999,11,31);
-  const str = v => typeof v === 'string' ? v.trim().slice(0,600) : '';
+  const identity = v => typeof v === 'string' ? v.trim() : '';
+  const str = v => identity(v).slice(0,600);
   const day = t => {
     const d = new Date(t);
     return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0');
@@ -17,13 +18,43 @@ const CacheEngine = (() => {
   }
   function reader(){
     const unique = new Map(), projects = new Map(), sessions = new Map();
+    const sources=[], pending=[], variants=new Map();
     let sampleType;
     const quality = {files:0, lines:0, ignored:0, bad:0, duplicates:0, missingID:0, conflict:0,
-      missingWrite:0, incompleteInput:0};
+      linked:0, ambiguous:0, unresolved:0, examples:[], missingWrite:0, incompleteInput:0};
     const index = (map,key) => {
       if (!map.has(key)) map.set(key, map.size + 1);
       return map.get(key);
     };
+    // Shared folders often contain many identical copies. Track distinct
+    // readings only if we actually see a disagreement.
+    const reading=r=>JSON.stringify(fields.map(k=>r[k]));
+    const completeness=r=>Number(r.input!==null)+Number(r.read!==null);
+    function merge(key,rec){
+      const prev=unique.get(key);
+      if(!prev){unique.set(key,rec);return}
+      quality.duplicates++;
+      // Prefer a usable meter, more output, the main copy, then the latest
+      // observation. Never break a tie in conflicting counts by file order.
+      const rank=Number(rec.write!==null)-Number(prev.write!==null) ||
+        (rec.output??-1)-(prev.output??-1) || Number(prev.sub)-Number(rec.sub) ||
+        rec.time-prev.time || completeness(rec)-completeness(prev);
+      const changed=fields.some(k=>prev[k]!==rec[k]);
+      const tie=!rank&&(changed||rec.project!==prev.project||rec.version!==prev.version||rec.model!==prev.model);
+      let info=variants.get(key);
+      if((changed||tie)&&!info){
+        info={values:new Set([reading(prev)]),tie:null};
+        variants.set(key,info);
+      }
+      if(changed){
+        const value=reading(rec);
+        if(!info.values.has(value)){info.values.add(value);quality.conflict++}
+      }
+      if(rank>0){
+        unique.set(key,rec);
+        if(info)info.tie=null;
+      }else if(tie)info.tie=rec;
+    }
     function add(line, name, no, file) {
       if (!line.trim()) return;
       quality.lines++;
@@ -56,28 +87,54 @@ const CacheEngine = (() => {
         if(sample)quality.sample=true;
       }
       const sub = !!(o.isSidechain===true || str(o.agentId) || /(^|[\\/])subagents[\\/]|(^|[\\/])agent-[^\\/]+\.jsonl$/i.test(name));
-      const id = str(msg.id), request=str(o.requestId);
+      const id=identity(msg.id), request=identity(o.requestId), uuid=identity(o.uuid), sid=identity(o.sessionId);
       if (!id&&!request) quality.missingID++;
-      const key=id?'m:'+id:request?'r:'+request:str(o.uuid)?'u:'+o.uuid:'l:'+file+':'+no;
       // Numeric fallback IDs cannot collide with a literal session or agent string.
-      const session = index(sessions,JSON.stringify([str(o.sessionId)||file, sub ? str(o.agentId)||file : null]));
+      const session = index(sessions,JSON.stringify([sid||file, sub ? identity(o.agentId)||file : null]));
       const project = index(projects,str(o.cwd));
       const rec = {time,project,session,sub,file,no,version:str(o.version),model:str(msg.model),
         input,output,read,write,short,long};
-      const prev = unique.get(key);
-      if(prev){
-        quality.duplicates++;
-        if(fields.some(k=>rec[k]!==prev[k])) quality.conflict++;
-        // Prefer a usable cache meter, then the most complete output snapshot.
-        // Main transcript copies win ties over subagent copies.
-        if((prev.write===null)!==(write===null)){
-          if(write===null)return;
-        }else if((prev.output??-1)>(output??-1) ||
-            (prev.output===output && ((!prev.sub&&sub) || (prev.sub===sub && prev.time>time))))return;
+      // A request may yield several messages. Only connect a stripped copy
+      // to a message when the full session/request/row tuple has one owner.
+      if(id){
+        const key='m:'+id;
+        if(sid&&request&&uuid)sources.push({sid,request,uuid,key});
+        merge(key,rec);
+      }else if(sid&&request&&uuid){
+        pending.push({sid,request,uuid,rec});
+      }else{
+        const key=request?'r:'+JSON.stringify([sid,request]):uuid?'u:'+JSON.stringify([sid,uuid]):'l:'+file+':'+no;
+        merge(key,rec);
       }
-      unique.set(key,rec);
+    }
+    function linkCopies(){
+      // Usually every message has an ID. Only build a secondary index for
+      // row IDs actually seen in a stripped copy, regardless of file order.
+      const wanted=new Set(pending.map(p=>p.uuid)),owners=new Map();
+      const tuple=p=>JSON.stringify([p.sid,p.request,p.uuid]);
+      for(const source of sources){
+        if(!wanted.has(source.uuid))continue;
+        const link=tuple(source),owner=owners.get(link);
+        if(owner!==source.key)owners.set(link,owner===undefined?source.key:null);
+      }
+      for(const copy of pending){
+        const link=tuple(copy),owner=owners.get(link);
+        if(owner===null){quality.ambiguous++;continue}
+        if(owner)quality.linked++;
+        merge(owner??'p:'+link,copy.rec);
+      }
     }
     function finish(){
+      if(pending.length)linkCopies();
+      sources.length=pending.length=0;
+      const location=r=>({file:r.file,no:r.no,write:r.write});
+      for(const [key,info] of variants){
+        if(!info.tie)continue;
+        const best=unique.get(key);
+        quality.unresolved++;
+        if(quality.examples.length<5)quality.examples.push([location(best),location(info.tie)]);
+        best.unresolved=true;
+      }
       const rows = Array.from(unique.values()).sort((a,b)=>a.time-b.time||a.file-b.file||a.no-b.no);
       const names = Array.from(projects.keys()), interrupted=new Set();
       // Do not count a missing meter as a zero or join two large writes across it.
@@ -85,12 +142,12 @@ const CacheEngine = (() => {
       let kept=0;
       quality.incompleteInput=0;
       for(const r of rows){
-        if(r.write===null){interrupted.add(r.session);continue}
+        if(r.unresolved||r.write===null){interrupted.add(r.session);continue}
         if(interrupted.delete(r.session))r.afterMissing=true;
         if(r.input===null || r.read===null)quality.incompleteInput++;
         rows[kept++]=r;
       }
-      quality.missingWrite=rows.length-kept;
+      quality.missingWrite=rows.length-kept-quality.unresolved;
       rows.length=kept;
       return {rows,names,quality};
     }
@@ -246,31 +303,39 @@ const CacheEngine = (() => {
 
   // Compare like-for-like means under A's observed project/model/role mix.
   // Missing identities and combinations present on only one side carry no weight.
-  function matchedMeans(a,b,names){
-    const map=new Map();
-    for(const [side,rows] of [['a',a],['b',b]]){
+  function matchedMeans(a,b,names,cache){
+    // Only immutable selected groups are cached by the app. Swapping them
+    // reuses the counts but always recomputes weights from the new A.
+    function mix(rows){
+      if(cache?.has(rows))return cache.get(rows);
+      const byRole=new Map();
       for(const r of rows){
         if(!names[r.project-1]||!r.model)continue;
-        const key=r.project+':'+Number(r.sub)+':'+r.model;
-        let cell=map.get(key);
-        if(!cell){
-          cell={project:r.project,model:r.model,sub:r.sub,a:{n:0,write:0},b:{n:0,write:0}};
-          map.set(key,cell);
-        }
-        cell[side].n++;
-        cell[side].write+=r.write;
+        const key=r.project*2+Number(r.sub);
+        let models=byRole.get(key);
+        if(!models){models=new Map();byRole.set(key,models)}
+        let cell=models.get(r.model);
+        if(!cell){cell={n:0,write:0};models.set(r.model,cell)}
+        cell.n++;
+        cell.write+=r.write;
       }
+      cache?.set(rows,byRole);
+      return byRole;
     }
-    const groups=[];
+    const left=mix(a),right=mix(b),groups=[];
     let nA=0,nB=0,writeA=0,weightedB=0;
-    for(const g of map.values()){
-      if(!g.a.n||!g.b.n)continue;
-      nA+=g.a.n;nB+=g.b.n;
-      g.a.avg=g.a.write/g.a.n;
-      g.b.avg=g.b.write/g.b.n;
-      writeA+=g.a.write;
-      weightedB+=g.b.avg*g.a.n;
-      groups.push(g);
+    for(const [key,models] of left){
+      const other=right.get(key);
+      if(!other)continue;
+      for(const [model,x] of models){
+        const y=other.get(model);
+        if(!y)continue;
+        nA+=x.n;nB+=y.n;
+        writeA+=x.write;
+        weightedB+=y.write/y.n*x.n;
+        groups.push({project:Math.floor(key/2),sub:!!(key%2),model,
+          a:{...x,avg:x.write/x.n},b:{...y,avg:y.write/y.n}});
+      }
     }
     for(const g of groups)g.impact=(g.b.avg-g.a.avg)*g.a.n/nA;
     groups.sort((x,y)=>Math.abs(y.impact)-Math.abs(x.impact));

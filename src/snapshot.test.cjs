@@ -21,6 +21,25 @@ const one=(usage,version='1.0.0')=>JSON.stringify({
   message:{id:'secret-id',content:'secret-content',model:'secret-model',usage}
 });
 
+test('未决冲突或归属不明的记录只在快照中保留质量提示，隐藏冲突证据',()=>{
+  const usage={input_tokens:1,cache_read_input_tokens:1,cache_creation_input_tokens:24000};
+  const source=JSON.parse(one(usage));
+  const line=(id,v)=>JSON.stringify({...source,version:v,requestId:'secret-request',
+    uuid:'secret-row',message:{...source.message,id}});
+  for(const [key,lines] of [
+    ['unresolved',[line('a','1.0.0'),line('a','2.0.0')]],
+    ['ambiguous',[line('a','1.0.0'),line('b','1.0.0'),line(undefined,'1.0.0')]]
+  ]){
+    const {rows,quality}=load([...lines,one(usage)]);
+    assert.equal(quality[key],1);
+    assert.equal(quality.conflict,0);
+    const b=read(save(rows,'all',quality));
+    assert.equal(b.caution,true);
+    assert.equal(b.totals.n,key==='unresolved'?1:3);
+    assert.doesNotMatch(encode(b),/secret|examples|linked|ambiguous|unresolved|\.jsonl/);
+  }
+});
+
 test('快照还原全部指标，用原始记录或汇总做变化拆解结果相同',()=>{
   const a=data.rows.filter(r=>r.version==='2.1.337');
   const b=data.rows.filter(r=>r.version==='2.1.346');

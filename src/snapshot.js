@@ -53,7 +53,7 @@ const Snapshot=(()=>{
     const totals=Object.fromEntries(fields.map(k=>[k,stats[k]]));
     requireValid(rows.length===stats.n);
     return validate({format,schema,sample:!!quality.sample,
-      caution:!!(quality.bad||quality.missingID||quality.conflict||quality.missingWrite||quality.incompleteInput),
+      caution:!!(quality.bad||quality.missingID||quality.conflict||quality.unresolved||quality.ambiguous||quality.missingWrite||quality.incompleteInput),
       scope,cli,projects,models,totals});
   }
   function parse(text){

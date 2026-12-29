@@ -110,6 +110,12 @@ test('离线示例可查看、切换日期和版本、交换组别、定位曲�
   await q('#graph .hit').press('Home');
   await q('#graph .hit').press('ArrowRight');
   assert.match(await q('#tip').innerText(),/第 2 段/);
+  await page.keyboard.press('Escape');
+  assert(await q('#tip').isHidden());
+  assert(await q('#graph .hit').evaluate(e=>document.activeElement===e));
+  await page.keyboard.press('ArrowRight');
+  assert.match(await q('#tip').innerText(),/第 3 段/);
+  await page.keyboard.press('ArrowLeft');
   await q('#graph .hit').press('Enter');
   assert.match(await q('#dialogTitle').innerText(),/B 组/);
   assert.match(await q('#panelbody').innerText(),/cachediff-sample\.jsonl/);
@@ -134,6 +140,22 @@ test('离线示例可查看、切换日期和版本、交换组别、定位曲�
   assert(await q('#export').isDisabled());
   await q('#model').selectOption('');
   assert(await q('#export').isEnabled());
+  await assertClean(page);
+});
+
+test('指针移到曲线读数上保持原分段，Esc 收起后仍可查看其他位置',async t=>{
+  const page=await visit(t),q=s=>page.locator(s);
+  const box=await q('#graph').boundingBox();
+  await page.mouse.move(box.x+120,box.y+88);
+  const tip=await q('#tip').boundingBox();
+  const content=await q('#tip').innerText();
+  await page.mouse.move(tip.x+60,tip.y+55);
+  assert.equal(await q('#tip').innerText(),content);
+  await page.keyboard.press('Escape');
+  assert(await q('#tip').isHidden());
+  await page.mouse.move(box.x+box.width-20,box.y+120);
+  assert(await q('#tip').isVisible());
+  assert.notEqual(await q('#tip').innerText(),content);
   await assertClean(page);
 });
 
@@ -209,6 +231,10 @@ test('无效输入保留当前结果，单条调用仍可查看，窄屏支持�
   await upload(page,[payload('single.jsonl',[record('x',0,12)])]);
   assert.match(await q('#notice').innerText(),/一条/);
   assert.equal(await q('#mode').inputValue(),'half');
+  await q('#export').click();
+  assert.match(await q('#preview').inputValue(),/Insufficient data for a comparison/);
+  assert.doesNotMatch(await q('#preview').inputValue(),/Net writes|secret-/);
+  await q('#close').click();
   await q('#toAll').click();
   assert.equal(await q('#records tbody tr').count(),1);
   await q('#swap').click();
@@ -556,13 +582,17 @@ test('基线预览确认、B 组范围选择和键盘峰值，汇总与原始对
   await q('#confirmBaseline').click();
   assert(await q('#savedNote').isVisible());
   assert.equal(await q('#currentRange').inputValue(),'0');
-  assert.match(await q('#notice').innerText(),/multiple versions/);
+  assert.match(await q('#scopeText').innerText(),/Choose the retest range/);
+  assert(await q('#export').isDisabled());
+  assert.equal(await q('.avgValue .change').count(),0);
   assert(await q('#match').isHidden());
   assert(await q('#side').isDisabled());
   assert.equal(await q('#side').inputValue(),'B');
   assert.equal(await q('#graph .savedLine').count(),1);
   await q('#currentRange').selectOption({label:'2.1.346'});
   assert.equal(await q('#decomp').innerText(),original);
+  assert(await q('#scopeReview').isHidden());
+  assert(await q('#export').isEnabled());
   assert(await q('#notice').isHidden());
   assert.match(await q('#savedSummary').innerText(),/432 calls/);
   assert.equal(await q('[data-tab=all] span').textContent(),'528');
@@ -792,5 +822,265 @@ test('零写入的历史基线不生成百分比，图表、公式和规则直�
   await q('#method').click();
   assert.match(await q('#dialogTitle').innerText(),/平均写入/);
   assert.match(await q('#panelbody').innerText(),/水平虚线/);
+  await assertClean(page);
+});
+
+test('消息副本、同级冲突在两种文件顺序下结果一致，未决记录可在本机追溯',async t=>{
+  const page=await visit(t),q=s=>page.locator(s);
+  const large=record('large',300,40000,'1.1.0');
+  const stripped=JSON.parse(large);
+  delete stripped.message.id;
+  const base=payload('main.jsonl',[
+    ...Array.from({length:10},(_,i)=>record('a'+i,i,5000,'1.0.0')),
+    ...Array.from({length:9},(_,i)=>record('b'+i,i+100,500,'1.1.0')),large]);
+  const copy=payload('copy.jsonl',[JSON.stringify(stripped)]);
+  const conflict=payload('conflict.jsonl',[record('large',300,80000,'1.1.0')]);
+  for(const ordered of [[base,copy],[copy,base]]){
+    await upload(page,ordered);
+    assert.match(await q('#decomp .total').innerText(),/−5,500/);
+    assert.equal(await q('[data-tab=all] span').textContent(),'10');
+    await q('#export').click();
+    const text=await q('#preview').inputValue();
+    assert.match(text,/Copies linked by session, request and row IDs: 1/);
+    assert.doesNotMatch(text,/\| pair \| 0 \||secret-/);
+    await q('#close').click();
+  }
+  for(const ordered of [[base,conflict],[conflict,base]]){
+    await upload(page,ordered);
+    assert.match(await q('#notice').innerText(),/排除 1 次冲突调用/);
+    assert.match(await q('#decomp .total').innerText(),/−45,500/);
+    await q('#dataInfo').click();
+    const details=await q('#panelbody').innerText();
+    assert.match(details,/main\.jsonl · 第 20 行 · 40,000/);
+    assert.match(details,/conflict\.jsonl · 第 1 行 · 80,000/);
+    await q('#close').click();
+    await q('#export').click();
+    const text=await q('#preview').inputValue();
+    assert.match(text,/Unresolved calls excluded: 1/);
+    assert.doesNotMatch(text,/40,000|80,000|\.jsonl|secret-/);
+    await q('#close').click();
+  }
+  await upload(page,[payload('only.jsonl',[large]),conflict],false);
+  assert.match(await q('[role=alert]').innerText(),/互相冲突/);
+  await q('#close').click();
+  assert.match(await q('#decomp .total').innerText(),/−45,500/);
+  await assertClean(page);
+});
+
+test('筛选不替换所选版本或日期，缺组时保留明细，清除筛选恢复原意',async t=>{
+  const page=await visit(t),q=s=>page.locator(s);
+  const sample=(i,v,project,n)=>JSON.stringify({...JSON.parse(record(i,86400*i,n,v)),cwd:'/example/'+project});
+  await upload(page,[payload('versions.jsonl',[
+    sample(1,'1.0.0','amber',10000),sample(2,'1.1.0','blue',20000),sample(3,'1.2.0','blue',50000)])]);
+  const pair=()=>Promise.all(['#a','#b'].map(id=>q(id+' option:checked').textContent()));
+  await q('#a').selectOption({label:'1.0.0'});
+  await q('#b').selectOption({label:'1.1.0'});
+  const initial=await pair();
+  assert.match(await q('#decomp .total').innerText(),/\+10,000/);
+  await q('#project').selectOption({label:'P2 · blue'});
+  assert.deepEqual(await pair(),initial);
+  assert.match(await q('#scopeText').innerText(),/A · 1\.0\.0 没有记录/);
+  assert.equal(await q('.metrics tbody tr:nth-child(2) td:nth-child(2)').textContent(),'—');
+  assert(await q('#export').isDisabled());
+  assert(await q('#insight').isHidden());
+  assert(await q('#match').isHidden());
+  assert.equal(await q('.avgValue .change').count(),0);
+  assert.equal(await q('[data-tab=all] span').textContent(),'1');
+  await q('#language').click();
+  assert.match(await q('#scopeText').innerText(),/Comparison paused/);
+  assert.deepEqual(await pair(),initial);
+  await q('#project').selectOption({index:1});
+  assert.equal(await q('#mode').inputValue(),'version');
+  assert.deepEqual(await pair(),initial);
+  assert.equal(await q('#side').inputValue(),'A');
+  assert(await q('#export').isDisabled());
+  await q('#resetFilters').click();
+  assert.deepEqual(await pair(),initial);
+  assert.match(await q('#decomp .total').innerText(),/\+10,000/);
+  assert(await q('#export').isEnabled());
+  await q('#mode').selectOption('day');
+  const dates=await pair();
+  await q('#project').selectOption({index:1});
+  assert.deepEqual(await pair(),dates);
+  assert.equal(await q('#mode').inputValue(),'day');
+  assert(await q('#export').isDisabled());
+  await q('#resetFilters').click();
+  await q('#mode').selectOption('version');
+  assert.deepEqual(await pair(),initial);
+  await q('#project').selectOption({index:2});
+  await q('#a').selectOption({label:'1.2.0'});
+  assert.match(await q('#decomp .total').innerText(),/−30,000/);
+  assert(await q('#scopeReview').isHidden());
+  assert(await q('#export').isEnabled());
+  await q('#export').click();
+  assert.match(await q('.reportRange').innerText(),/P2 · blue.*Local only/);
+  assert.doesNotMatch(await q('#preview').inputValue(),/blue|amber|secret-/);
+  await q('#close').click();
+  await assertClean(page);
+});
+
+test('基线 B 缺组不会改选全部，清除筛选与导入同名新版本均使用正确数据',async t=>{
+  const page=await visit(t),q=s=>page.locator(s);
+  const batch=n=>payload('runs.jsonl',[
+    record('first',0,10000,'1.0.0'),
+    JSON.stringify({...JSON.parse(record('next',86400,n,'1.1.0')),cwd:'/example/blue'})]);
+  await upload(page,[batch(40000)]);
+  const snapshot=await saveBaseline(page,'A');
+  await reviewBaseline(page,snapshot);
+  await q('#confirmBaseline').click();
+  await q('#currentRange').selectOption({label:'1.1.0'});
+  await q('#project').selectOption({index:1});
+  assert.equal(await q('#currentRange option:checked').textContent(),'1.1.0');
+  assert.equal(await q('#currentRange').getAttribute('aria-invalid'),'true');
+  assert.match(await q('#scopeText').innerText(),/B · 1\.1\.0 没有记录/);
+  assert(await q('#export').isDisabled());
+  assert(await q('#useAll').isHidden());
+  await q('#language').click();
+  assert.equal(await q('#currentRange option:checked').textContent(),'1.1.0');
+  await q('#resetFilters').click();
+  assert.equal(await q('#currentRange option:checked').textContent(),'1.1.0');
+  assert.match(await q('#decomp .total').innerText(),/\+30,000/);
+  await q('#exitBaseline').click();
+  assert.match(await q('#decomp .total').innerText(),/\+30,000/);
+  await q('#project').selectOption({index:2});
+  await q('#resetFilters').click();
+  assert.match(await q('#decomp .total').innerText(),/\+30,000/);
+  await upload(page,[batch(2000)]);
+  assert.match(await q('#decomp .total').innerText(),/−8,000/);
+  await q('#project').selectOption({index:2});
+  await q('#resetFilters').click();
+  assert.match(await q('#decomp .total').innerText(),/−8,000/);
+  await assertClean(page);
+});
+
+test('跨日同版本基线暂停差额，可只选复测日或明确使用全部，改变范围后重新核对',async t=>{
+  const page=await visit(t),q=s=>page.locator(s);
+  const first=Array.from({length:10},(_,i)=>record('a'+i,i,5000));
+  const second=Array.from({length:10},(_,i)=>record('b'+i,i+86400,4000));
+  await upload(page,[payload('day-1.jsonl',first)]);
+  const snapshot=await saveBaseline(page,'all');
+  const both=payload('both.jsonl',[...first,...second]);
+  await upload(page,[both]);
+  await reviewBaseline(page,snapshot);
+  await q('#confirmBaseline').click();
+  assert.match(await q('#scopeText').innerText(),/20 次.*2 天/);
+  assert.equal(await q('.avgValue .change').count(),0);
+  assert(await q('#export').isDisabled());
+  assert(await q('#insight').isHidden());
+  await q('#recentDay').click();
+  assert.equal(await q('#currentRange option:checked').textContent(),'2026-12-01');
+  assert.match(await q('#decomp .total').innerText(),/−10,000/);
+  assert.match(await q('.change').innerText(),/20\.0%/);
+  await q('#export').click();
+  assert.match(await q('#preview').inputValue(),/Range selected manually/);
+  assert.doesNotMatch(await q('#preview').inputValue(),/2026-12|secret-/);
+  await q('#close').click();
+  await q('#currentRange').selectOption('0');
+  assert(await q('#export').isDisabled());
+  await q('#useAll').click();
+  assert.match(await q('#decomp .total').innerText(),/\+40,000/);
+  await q('#language').click();
+  assert(await q('#scopeReview').isHidden());
+  await q('#export').click();
+  assert.match(await q('#preview').inputValue(),/All filtered calls explicitly confirmed/);
+  await q('#close').click();
+  await q('#model').selectOption({index:1});
+  assert(await q('#useAll').isVisible());
+  await q('#useAll').click();
+  await upload(page,[both]);
+  assert(await q('#export').isDisabled());
+  await q('#exitBaseline').click();
+  assert(await q('#scopeReview').isHidden());
+  assert.match(await q('#decomp .total').innerText(),/−10,000/);
+  await assertClean(page);
+});
+
+test('导出只保留范围内前序用量，预览、复制、下载一致，快照模式只看 B',async t=>{
+  const page=await visit(t),q=s=>page.locator(s);
+  await upload(page,[payload('three.jsonl',[
+    record('hidden',0,123456,'1.0.0'),record('a',17,45000,'1.1.0'),record('b',41,35000,'1.2.0')])]);
+  await q('#side').selectOption('A');
+  await q('[data-row="0"]').click();
+  await q('#panelbody summary').click();
+  assert.match(await q('#panelbody details').innerText(),/123,456/);
+  await q('#close').click();
+  // Intercept the exact text passed to the clipboard without modifying the host clipboard.
+  await page.evaluate(()=>Object.defineProperty(navigator,'clipboard',{value:{writeText:async t=>{window.copied=t}}}));
+  await q('#export').click();
+  assert.match(await q('.reportRange').innerText(),/1\.1\.0.*1\.2\.0/s);
+  const preview=await q('#preview').inputValue();
+  assert.doesNotMatch(preview,/123,456|\| 17 \||1\.0\.0|secret-/);
+  assert.match(preview,/\| main \| outside \| — \| — \| 45,000/);
+  assert.match(preview,/\| main \| pair \| 24 \| 45,000 \| 35,000/);
+  await q('[data-act=copy]').click();
+  assert.equal(await page.evaluate(()=>window.copied),preview);
+  const md=await download(page,'[data-act=save]');
+  assert.equal(md.buffer.toString().replaceAll('\r\n','\n'),preview);
+  await q('#close').click();
+  const f=await saveBaseline(page,'B');
+  await reviewBaseline(page,f);
+  await q('#confirmBaseline').click();
+  await q('#currentRange').selectOption({label:'1.2.0'});
+  await q('#export').click();
+  const report=await q('#preview').inputValue();
+  assert.match(report,/\| main \| outside \| — \| — \| 35,000/);
+  assert.doesNotMatch(report,/123,456|45,000|\| 24 \||secret-/);
+  await assertClean(page);
+});
+
+test('同类对比默认显示覆盖和反向提示，交换时按新 A 加权，零匹配及零基准不误报',async t=>{
+  const page=await visit(t,{viewport:{width:390,height:844}}),q=s=>page.locator(s);
+  const rows=(v,p,count,n,start)=>Array.from({length:count},(_,i)=>{
+    const x=JSON.parse(record(start+i,start+i,n,v));
+    x.cwd='/example/'+p;
+    return JSON.stringify(x);
+  });
+  await upload(page,[payload('mix.jsonl',[
+    ...rows('1.0.0','fast',90,1000,0),...rows('1.0.0','heavy',10,10000,100),
+    ...rows('1.1.0','fast',10,500,200),...rows('1.1.0','heavy',90,5000,300)])]);
+  assert(await q('#matched').isHidden());
+  assert.match(await q('.change').innerText(),/139\.5%/);
+  assert.match(await q('.mixCoverage').innerText(),/A 100% · B 100%/);
+  assert.match(await q('.mixResult').innerText(),/减少 50.0%/);
+  assert.match(await q('.mixNote').innerText(),/方向相反/);
+  await q('#swap').click();
+  assert.match(await q('.mixResult').innerText(),/增加 100.0%/);
+  await q('#language').click();
+  assert.match(await q('.mixNote').innerText(),/direction reverses/);
+  await q('#match').click();
+  assert.match(await q('#matched').innerText(),/A 4,550.*B 9,100/);
+  await q('#export').click();
+  assert.match(await q('#preview').inputValue(),/opposite directions/);
+  await q('#close').click();
+  await upload(page,[payload('zero.jsonl',[...rows('1.0.0','x',5,0,0),...rows('1.1.0','y',5,1000,90)])]);
+  assert.match(await q('.mixResult').innerText(),/No shared calls/);
+  assert.equal(await q('.metrics tbody tr:nth-child(2) td:nth-child(2)').textContent(),'0');
+  assert.match(await q('.mixCoverage').innerText(),/A 0% · B 0%/);
+  assert.equal(await q('.mixNote').count(),0);
+  await upload(page,[payload('partial.jsonl',[...rows('1.0.0','x',5,0,0),
+    ...rows('1.0.0','y',5,1000,10),...rows('1.1.0','x',5,1000,90)])]);
+  assert.match(await q('.mixResult').innerText(),/Zero baseline/);
+  assert.match(await q('.mixCoverage').innerText(),/A 50\.0% · B 100%/);
+  assert.doesNotMatch(await q('main').innerText(),/NaN|Infinity|undefined/);
+  assert(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));
+  await assertClean(page);
+});
+
+test('Windows 日志目录指引、中文路径、CRLF 和大写 NDJSON 后缀，统一脱敏',async t=>{
+  const page=await visit(t,{locale:'en-US',viewport:{width:320,height:785}}),q=s=>page.locator(s);
+  await q('#import').click();
+  assert((await q('.logPaths').innerText()).includes('%USERPROFILE%\\.claude\\projects\\'));
+  assert(await q('#panelbody').evaluate(el=>el.scrollWidth<=el.clientWidth+1));
+  await q('#close').click();
+  const data=[1,2].map(i=>JSON.stringify({...JSON.parse(record(i,i,i*30000,'1.0.'+i)),
+    cwd:'C:\\Users\\Example\\Documents\\项目一'})).join('\r\n');
+  await upload(page,[{name:'中文日志.NDJSON',mimeType:'application/x-ndjson',buffer:Buffer.from('\uFEFF'+data+'\r\n')}]);
+  assert.match(await q('#project').textContent(),/P1 · 项目一/);
+  assert.match(await q('#decomp .total').innerText(),/\+30,000/);
+  await q('[data-row="0"]').click();
+  assert.match(await q('#panelbody').innerText(),/中文日志\.NDJSON · Line 2/);
+  await q('#close').click();
+  await q('#export').click();
+  assert.doesNotMatch(await q('#preview').inputValue(),/Users|Example|secret-|\.ndjson|\p{Script=Han}/iu);
   await assertClean(page);
 });

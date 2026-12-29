@@ -14,7 +14,7 @@ CacheDiff starts in Simplified Chinese for Chinese browser locales and English e
 
 1. Download [CacheDiff.html](https://github.com/zzzzzj222/cachediff/releases/latest/download/CacheDiff.html) and open it in a browser. You can also select **Download raw file** on the [file page](CacheDiff.html).
 2. The app starts with **synthetic data**. Group B wrote 5,076,287 more tokens than A. Extra calls account for 556,944 of those tokens and the higher average accounts for 4,519,343. The version numbers are illustrative.
-3. Expand **Match mix** to see B's average under A's mix of projects, models and roles. In this demo it changes from 14,361 to 14,211 tokens per call. The mix explains only a small part of the increase.
+3. Look below the average for **Match mix**. In this example, coverage is 100% in both groups. Applying A's mix of projects, models and roles to B changes its average from 14,361 to 14,211 tokens per call. The increase drops from 147.5% to 145.0%. Select the row to inspect the breakdown.
 4. Open **Sessions** and select subagent #17. Its 86 calls account for 29.4% of B's writes, including 11 large writes. You can also click a chart peak and select **View in session timeline** to jump directly to that call in its session timeline.
 5. Select **Export** to preview, copy or download the [Markdown report](docs/example-report.en.md).
 
@@ -31,7 +31,7 @@ To try the import flow, select **Demo → Download demo JSONL** and drag the dow
 
 1. **Before an upgrade**, import logs for a representative task. Filter by project and model. Open **Baseline** and select A, B or all filtered calls. Check the call count and mean, then choose **Download snapshot**. Rename the file locally if that helps identify the run.
 2. **After the upgrade**, run a similar task and import the new logs. Open **Baseline → Choose snapshot**, review the saved totals and select **Use as baseline A**. You can also start from the demo, load a real snapshot first and choose new logs when prompted. The baseline takes effect after a successful import.
-3. **Check B's range.** It starts with all filtered calls. If you imported the same folder again, choose the new version, day, week or chronological half in B to exclude older calls. Project and model filters now apply only to B.
+3. **Check B's range.** When B covers multiple days, versions or a possible overlap, CacheDiff pauses the comparison and export. Select just the latest local day, or choose a version, day, week or chronological half. Choose **Use all** only if every call belongs to the retest. Changing the import or filters prompts a fresh check. Project and model filters apply only to B.
 4. **Inspect the change.** The dashed line shows A's saved mean. Use B's curve, session ranking and file locations to investigate individual calls. Click A to review the summary. **Remove baseline** returns to comparisons within the current logs.
 
 Try it with the built-in demo. Save group A or select **Download raw file** on the [example baseline page](docs/example-baseline.json). Load the file over the demo and set B to `2.1.346`. The change should be **+5,076,287 tokens**. Demo snapshots work only with demo data.
@@ -43,7 +43,7 @@ Try it with the built-in demo. Save group A or select **Download raw file** on t
 
 The snapshot format is `cachediff.baseline`, schema 1, with a 16 KiB size limit. The file contains aggregate usage and call counts, session statistics, project and known model counts, the scope type, demo and quality flags, and a single conventional CLI version when available. A null count means unavailable. It omits conversations, individual call records, dates, paths, model names and session IDs.
 
-Aggregates cannot recover A's curve or verify that workloads match. Import the original logs together to use **Match mix**. Files are editable and validation only checks their structure and counts. Use files you trust. For a single call the totals reveal that call's usage.
+Aggregates cannot recover A's curve, identify duplicate calls across runs or verify that workloads match. The range prompt is a reminder to check. Import the original logs together to use **Match mix**. Files are editable and validation only checks their structure and counts. Use files you trust. For a single call the totals reveal that call's usage.
 
 </details>
 
@@ -56,10 +56,13 @@ Choose **Import logs** and select one or more UTF-8 `.jsonl` or `.ndjson` files,
 | macOS and Linux | `~/.claude/projects/` |
 | Windows | `%USERPROFILE%\.claude\projects\` |
 
-In the macOS file picker, press `⌘ ⇧ G` to enter a path. For a custom configuration, container or remote machine, use the directory where the client wrote its logs. Select multiple files if the browser has no folder picker.
+**On Windows**, download `CacheDiff.html`, right-click the file and open it with Microsoft Edge or Google Chrome. Select **Import logs → Choose folder**, paste `%USERPROFILE%\.claude\projects` into the address bar, press Enter and choose a project. No PowerShell, Node.js or server is required. UTF-8 files with a BOM, CRLF line endings and non-ASCII paths are supported.
+
+In the macOS file picker, press `⌘ ⇧ G` to enter a path. If Claude Code runs inside WSL, look in the Linux user's home directory. For a custom configuration, container or remote machine, use the directory where the client wrote its logs. Select multiple files if the browser has no folder picker. See [Claude Code session storage](https://code.claude.com/docs/en/how-claude-code-works#work-with-sessions).
 
 - **Check coverage.** Click the file count beside the title to see valid calls, duplicates, conflicts and skipped lines. Import progress tracks bytes. A failed or cancelled import leaves your previous analysis intact.
 - **Choose groups.** A is the baseline and B is the comparison. Use **Version** for client versions, **Day** for local dates, **Week** for local weeks or **Halves** for chronological halves. Each week starts on the Monday shown and runs through Sunday. Logs may cover only part of a week. The second half gets the extra record for an odd count.
+- **Check the selection after filtering.** If a group is missing, CacheDiff preserves the selection and pauses the comparison and export. You can still inspect calls in the available group. Select **Clear filters** to restore the pair, or choose another group.
 - **Inspect a peak.** The horizontal axis shows relative progress through each group's calls. Each point shows a segment mean. Click near a line to open the largest write in that segment. With the chart focused, use left and right to select a segment, up and down to switch groups, Enter to inspect and Esc to close.
 
 **Sessions** ranks sessions by total writes in the selected group and role. The write share uses the same denominator. Click column headers or use the mobile sort menu to order sessions by calls, large writes, peak size or most recent activity. Session numbers are local to the import. Main sessions and subagents are separate. The preceding call shown in details can fall outside the selected group.
@@ -78,7 +81,7 @@ Swapping A and B changes how the difference is allocated. The main-session and s
 
 ### What if the workloads differ?
 
-Open **Match mix** and check how many calls matched on both sides. CacheDiff keeps combinations of project directory, model and role present in both groups. Calls without a directory or model are excluded from this calculation. Each combination gets its share of matched calls in A as its weight. The summary uses all matched combinations. The table shows up to five with the largest absolute effects on the mean.
+The **Match mix** row shows coverage for A and B and the adjusted change. It flags opposite trends and tells you when there are no shared combinations. CacheDiff keeps combinations of project directory, model and role present in both groups. Calls without a directory or model are excluded from this calculation. Each combination gets its share of matched calls in A as its weight. The summary uses all matched combinations. Expand the row for up to five with the largest absolute effects on the mean.
 
 For example, A may have three main calls for every subagent call while B has the reverse. B's overall mean could rise even if each type of call writes half as much. Applying A's 3-to-1 ratio to both groups removes that mix change. Small samples, poor overlap and differences in tasks still call for a controlled rerun.
 
@@ -90,7 +93,7 @@ For example, A may have three main calls for every subagent call while B has the
 | Pair | Two consecutive large writes within 60 seconds in the same session with the same model. |
 | Idle | A large write at least five minutes after the previous call in the same session with the same model. |
 | First or switch | A large write with no earlier record in the imported session, or a change of model since the last call. |
-| Gap or unknown | The prior call has no write count, or the model is missing from either call. A same-model pair cannot be confirmed. |
+| Gap or unknown | The prior write count is missing or disputed, or either model is unknown. A same-model pair cannot be confirmed. |
 
 These flags identify records worth inspecting. A long gap does not prove cache expiry. Token counts cannot establish subscription usage, charges, savings or a client regression. Workload, model, context and concurrency can all change the result. See [Claude Code prompt caching](https://code.claude.com/docs/en/prompt-caching).
 
@@ -98,7 +101,9 @@ These flags identify records worth inspecting. A long gap does not prove cache e
 
 - Imports stay local. There are no uploads or analytics. When you switch languages, the app tries to save only `cachediff.language` (`zh` or `en`) in browser storage. Analysis works even when storage is blocked. Refreshing or closing the page clears imported logs and the active baseline. Downloads remain on disk.
 - The report omits conversation text, paths, absolute timestamps, model names and session IDs. It retains standard version numbers, relative gaps, usage and batch quality counts. A regular report includes both groups, matched means, the largest session's share of writes and up to ten flagged writes per group. With a saved baseline it omits matching and lists flagged calls only for B. Table filters and sorting do not change the report or snapshot. **Review the preview before sharing.** Local details and screenshots may expose paths.
-- Deduplication uses `message.id`, then `requestId`, then `uuid`, then file and line. When snapshots conflict, a write count takes priority, followed by the larger output count, then the main session. Missing IDs, incomplete transcripts or missing agent markers can affect totals.
+- **Report scope.** Usage and call details stay within A and B. With a saved baseline only B has individual calls. If the previous call is outside the selection, `outside` replaces its pattern and the previous write count and interval are withheld. Quality counts cover the entire import. Preview, copy and download share the same text.
+- **Deduplication.** A record without `message.id` joins a known message only when `sessionId`, `requestId` and `uuid` uniquely identify it. Distinct message IDs stay separate even if they share a request. If the three fields identify multiple messages, only the ambiguous copy is excluded. Unmatched records use available session, request and row IDs. Rows without any ID remain separate. Missing identifiers or incomplete logs can still affect totals.
+- **Conflicting copies.** In order of priority, CacheDiff prefers recorded writes, larger output counts, main-session copies, later timestamps and more complete input counts. Unresolved ties are excluded and interrupt consecutive-write detection. Select the file count to see exclusion counts and up to five local pairs of conflicting lines. Results cover only the remaining calls. Check the source records and reimport a trusted copy if needed.
 - **Change from v0.1.0**　The parser uses `cache_creation_input_tokens`, falling back to the sum of the recorded five-minute and one-hour writes. A call without either source is excluded. A logged zero with other valid usage is retained. Missing reads or uncached input leave writes intact, disable flagging for the call and hide the read share for the group.
 - Only Claude Code logs with assistant usage fields are supported. The app cannot recover deleted history, plain chat exports or activity on other services. Lines longer than 12,582,912 UTF-16 code units are skipped and counted. Split large imports by project if memory is limited.
 
@@ -123,7 +128,7 @@ PW_ENGINE=webkit npm run test:browser
 npm run benchmark
 ```
 
-`npm test` first checks that the HTML matches the source files. The [benchmark](docs/benchmark.md) generates 100,000 synthetic calls in a temporary directory. It never reads personal transcripts.
+`npm test` first checks that the HTML matches the source files. The [benchmark](docs/benchmark.md) generates 100,000 synthetic calls by default. It can also test 300,000 calls or copies with missing message IDs. It never reads personal transcripts.
 
 For PowerShell, set `$env:PW_ENGINE = "webkit"` before running `npm run test:browser`. Use `PW_EXECUTABLE` for a custom browser executable or `CACHEDIFF_HTML` to test another build.
 

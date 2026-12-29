@@ -42,7 +42,7 @@
         </div>
       </div>
       <div class="groups" id="savedGroups" hidden>
-        <button id="savedA" title="查看基线快照" data-en-title="View saved baseline"><b>A</b><i data-i="archive"></i><span></span></button>
+        <button id="savedA" title="查看基线快照" data-en-title="View saved baseline"><b>A</b> <i data-i="archive"></i><span></span></button>
         <label class="select"><b>B</b><select id="currentRange" aria-label="选择当前日志范围" data-en-aria-label="Choose current log range"></select></label>
       </div>
       <div class="filtersRight">
@@ -54,24 +54,32 @@
       <i data-i="info"></i><span id="savedSummary"></span>
       <button class="plain" id="exitBaseline" data-en="Remove baseline"><i data-i="close"></i>退出基线</button>
     </div>
+    <div id="scopeReview" hidden>
+      <div id="scopeText" role="status"></div>
+      <div class="scopeActions">
+        <button id="resetFilters" data-en="Clear filters" hidden>清除筛选</button>
+        <button id="recentDay" hidden></button>
+        <button id="useAll" hidden></button>
+      </div>
+    </div>
     <div id="notice" role="status" hidden></div>
     <div class="overview">
       <section class="plot">
         <div class="plotHeading"><h2 data-en="Writes per call">每次调用的平均写入量</h2><button class="plain info" id="method" aria-label="查看平均写入量的计算方式" data-en-aria-label="How per-call writes are calculated" title="如何计算" data-en-title="How it works"><i data-i="info"></i></button><span id="sampleMark" data-en="Sample data">合成示例</span></div>
         <div id="avgs"></div>
+        <button id="match" class="plain" aria-expanded="false" aria-controls="matched" hidden></button>
         <div id="graph"></div>
         <div class="caption" id="caption"></div>
       </section>
+      <section id="matched" aria-label="按项目、模型与角色匹配" data-en-aria-label="Match by project, model and role" hidden></section>
       <section class="breakdown">
         <div class="plotHeading">
           <h2 data-en="Change in writes">写入量变化拆解</h2>
           <button id="formula" class="plain info" aria-label="查看变化拆解公式" data-en-aria-label="How the change is calculated" title="计算公式" data-en-title="Formula"><i data-i="info"></i></button>
-          <button id="match" class="plain" aria-expanded="false" aria-controls="matched" data-en="Match mix">同类对比<i data-i="right"></i></button>
         </div>
         <div id="decomp"></div>
       </section>
     </div>
-    <section id="matched" aria-label="按项目、模型与角色匹配" data-en-aria-label="Match by project, model and role" hidden></section>
     <div id="insight" hidden></div>
   </section>
   <section class="ledger" aria-label="调用记录" data-en-aria-label="Call records">

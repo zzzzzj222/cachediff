@@ -1,9 +1,19 @@
 'use strict';
 const baselines=(()=>{
-  let pending=null,ranges,range,preferred,resetNotice=false,sequence=0;
+  let pending=null,ranges,range,allConfirmed=false,sequence=0;
   function resetRange(){
-    preferred=range={mode:'all',label:''};
-    resetNotice=false;
+    range={mode:'all',label:''};
+    recheck();
+  }
+  function recheck(){allConfirmed=false}
+  // Schema 1 deliberately has no dates or IDs. These are reasons to ask,
+  // never proof that any particular call belongs to the earlier run.
+  function needsReview(b){
+    if(range.mode!=='all'||allConfirmed||!b.n)return false;
+    const a=savedBaseline.totals;
+    return labels.version.length>1||labels.day.length>1 ||
+      (savedBaseline.cli&&labels.version[0]===savedBaseline.cli&&b.n>=a.n) ||
+      (a.n===b.n&&a.write===b.write&&a.read===b.read&&a.input===b.input);
   }
   function discardPending(){sequence++;pending=null}
   function controls(){
@@ -18,23 +28,25 @@ const baselines=(()=>{
       $('currentRange').replaceChildren();
       $('savedSummary').textContent='';
       $('savedA').querySelector('span').textContent='';
+      $('savedA').removeAttribute('aria-label');
+      $('currentRange').removeAttribute('aria-invalid');
       return;
     }
     $('side').value='B';
     const label=savedBaseline.cli||modeName(savedBaseline.scope);
-    $('savedA').querySelector('span').textContent=L('快照 · ','Saved · ')+label;
+    $('savedA').querySelector('span').textContent=label;
+    $('savedA').setAttribute('aria-label','A '+label+L(' · 查看基线快照',' · View saved baseline'));
     const n=callCount(savedBaseline.totals.n);
     $('savedSummary').textContent=L(
-      `A 为快照（${n}），只保留汇总。筛选和调用明细仅适用于 B。`,
-      `A is a saved summary (${n}). Filters and call details apply only to B.`)+
-      (resetNotice?L('原范围已无记录，B 改为全部筛选结果。',' Previous range unavailable. B now uses all filtered calls.'):'');
+      `A 为快照（${n}），没有明细，无法做同类对比。筛选只影响 B。`,
+      `A is a saved summary (${n}). Mix matching needs the original calls. Filters apply only to B.`);
   }
   function rangeOptions(){
     const select=$('currentRange');
     ranges=[{mode:'all',label:''}];
     select.replaceChildren(new Option(modeName('all'),'0'));
     for(const mode of ['version','day','week','half']){
-      if(labels[mode].length<2||scoped.length<2)continue;
+      if(mode!==range.mode&&(labels[mode].length<2||scoped.length<2))continue;
       const group=document.createElement('optgroup');
       group.label=modeName(mode);
       for(const label of labels[mode]){
@@ -44,18 +56,33 @@ const baselines=(()=>{
       }
       select.append(group);
     }
-    let i=ranges.findIndex(r=>r.mode===preferred.mode&&r.label===preferred.label);
-    resetNotice=i<0&&!!scoped.length;
-    if(i<0)i=0;
-    range=ranges[i];
+    let i=ranges.findIndex(r=>r.mode===range.mode&&r.label===range.label);
+    if(i<0){
+      i=ranges.length;
+      const option=new Option(groupLabel(range.mode,range.label),String(i));
+      option.disabled=true;
+      select.append(option);
+      ranges.push(range);
+    }
+    select.setAttribute('aria-invalid',String(!scoped.length||select.options[i].disabled));
     select.value=String(i);
     select.disabled=ranges.length===1;
     controls();
   }
   on('currentRange',()=>{
-    preferred=range=ranges[+$('currentRange').value];
-    resetNotice=false;controls();compare();
+    range=ranges[+$('currentRange').value];
+    recheck();rangeOptions();compare();
   },'change');
+  on('recentDay',()=>{
+    range={mode:'day',label:labels.day.at(-1)};
+    recheck();rangeOptions();compare();
+    $('currentRange').focus({preventScroll:true});
+  });
+  on('useAll',()=>{
+    allConfirmed=true;
+    compare();
+    $($('currentRange').disabled?'savedA':'currentRange').focus({preventScroll:true});
+  });
   function exit(){
     if(modal.open)modal.close();
     savedBaseline=null;
@@ -171,7 +198,8 @@ const baselines=(()=>{
     ]);
     const text=active?L('A 使用这份汇总。移除后将恢复当前日志的分组对比。','Group A uses this summary. Removing it restores comparisons within the current logs.'):
       needsLogs?L('当前为示例。请选择新日志作为 B，导入成功后再应用这份基线。','You are viewing demo data. Choose fresh logs for B. The baseline applies after a successful import.'):
-      L('确认后，A 使用此快照，B 默认包含筛选后的全部调用。','Group A will use this snapshot. B starts with all filtered calls.');
+      L('A 使用这份快照。若 B 可能包含旧记录，请在对比前选择复测日期、版本，或确认使用全部调用。',
+        'A will use this summary. If B may include older calls, choose a retest date or version, or confirm the full range.');
     openPanel(active?group:L('确认基线快照','Review baseline'),`
       ${snapshot.sample?`<strong class="sampleLabel">${L('合成示例','Synthetic demo')}</strong>`:''}
       <p>${text}</p>${summary}
@@ -190,5 +218,6 @@ const baselines=(()=>{
   }
   on('baseline',()=>show());
   on('savedA',()=>preview(savedBaseline,true));
-  return {controls,rangeOptions,resetRange,discardPending,get range(){return range},get pending(){return pending}};
+  return {controls,rangeOptions,resetRange,recheck,needsReview,discardPending,
+    get range(){return range},get pending(){return pending},get allConfirmed(){return allConfirmed}};
 })();

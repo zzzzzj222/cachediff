@@ -66,6 +66,94 @@ test('缺少消息 ID 时使用请求 ID、UUID，均缺失时按文件和行独
   assert.equal(quality.missingID,6);
 });
 
+test('跨文件只有一份副本缺消息 ID，按会话、请求和行 ID 唯一归并，顺序无关',()=>{
+  const props={requestId:'req',uuid:'line'};
+  const pairs=[fixture('m',3,write(40000),props),fixture(undefined,3,write(40000),props)];
+  for(const order of [pairs,pairs.slice().reverse()]){
+    const r=reader();
+    order.forEach((line,i)=>r.add(line,'log-'+i+'.jsonl',1,i));
+    const {rows,quality}=r.finish();
+    assert.equal(rows.length,1);
+    assert.equal(quality.duplicates,1);
+    assert.equal(quality.linked,1);
+    assert.equal(quality.conflict,0);
+    assert.equal(stats(annotate(rows)).write,40000);
+    assert.equal(rows[0].kind,'first');
+  }
+  const rescued=read(fixture('m',3,{cache_creation_input_tokens:undefined},props),
+    fixture(undefined,3,write(40000),props));
+  assert.equal(rescued.rows[0].write,40000);
+  assert.equal(rescued.quality.missingWrite,0);
+});
+
+test('多个消息共用请求时不合并有效消息，不能唯一匹配的弱副本单列',()=>{
+  const props={requestId:'req',uuid:'line'};
+  const data=[fixture('m1',0,write(10),props),fixture('m2',0,write(20),props),
+    fixture(undefined,0,write(10),props)];
+  for(const order of [data,data.slice().reverse(),[data[1],data[2],data[0]]]){
+    const {rows,quality}=read(...order);
+    assert.equal(rows.length,2);
+    assert.equal(stats(rows).write,30);
+    assert.equal(quality.ambiguous,1);
+    assert.equal(quality.linked,0);
+  }
+  const other=read(fixture('m1',0,write(10),props),
+    fixture('m2',0,write(20),{...props,uuid:'next'}),
+    fixture(undefined,0,write(20),{...props,uuid:'next'}),
+    fixture(undefined,0,write(50),{...props,sessionId:'another'}),
+    fixture(undefined,0,write(60),{...props,requestId:'another'}));
+  assert.equal(other.rows.length,4);
+  assert.equal(stats(other.rows).write,140);
+  assert.equal(other.quality.linked,1);
+});
+
+test('去重使用完整标识，长前缀和分隔符不造成错误合并',()=>{
+  const prefix='x'.repeat(650);
+  const common={sessionId:'s',requestId:'a\u0000b',uuid:'c'};
+  const result=read(
+    fixture(prefix+'1',0,write(10),common),
+    fixture(prefix+'2',1,write(20),{...common,uuid:prefix+'u'}),
+    fixture(undefined,2,write(30),{...common,uuid:prefix+'v'}),
+    fixture(undefined,3,write(40),{...common,sessionId:'s\u0000a',requestId:'b'}),
+    fixture(undefined,0,write(10),common)
+  );
+  assert.equal(result.quality.linked,1);
+  assert.equal(result.quality.duplicates,1);
+  assert.equal(stats(result.rows).write,100);
+});
+
+test('同优先级冲突不猜测写入量，截断连续标记，后到的确定快照可消除冲突',()=>{
+  const a=fixture('m',5,write(40000)),b=fixture('m',5,write(80000));
+  const c=fixture('m',6,{...write(75000),output_tokens:2});
+  for(const forms of [[a,b],[b,a],[b,a,b],[a,a,b]]){
+    const {rows,quality}=read(fixture('before',0,write(26000)),...forms,fixture('after',10,write(30000)));
+    assert.equal(quality.unresolved,1);
+    assert.equal(quality.conflict,1);
+    assert.equal(quality.missingWrite,0);
+    assert.equal(stats(annotate(rows)).write,56000);
+    assert.equal(rows[1].kind,'gap');
+    assert.equal(rows[1].prev,undefined);
+  }
+  for(const forms of [[a,b,c],[a,c,b],[c,b,a]]){
+    const {rows,quality}=read(...forms);
+    assert.equal(quality.unresolved,0);
+    assert.equal(quality.conflict,2);
+    assert.equal(rows[0].write,75000);
+  }
+});
+
+test('Windows 反斜线路径、UTF-8 BOM、CRLF 与中文项目可流式解析',async()=>{
+  const props={cwd:'C:\\Users\\Example\\开发\\项目一'};
+  const a=fixture('a',0,write(22000),props),b=fixture('b',3,write(24000),props);
+  const file=new File(['\uFEFF'+a+'\r\n'+b+'\r\n'],'C:\\logs\\subagents\\nested.jsonl');
+  const {rows,quality,names}=await parse([file]);
+  assert.equal(quality.bad,0);
+  assert.deepEqual(names,[props.cwd]);
+  assert.deepEqual(rows.map(r=>r.no),[1,2]);
+  assert.equal(stats(annotate(rows)).subWrite,46000);
+  assert.equal(rows[1].kind,'pair');
+});
+
 test('过滤非计量消息，拒绝错误 JSON、非法时间、异常用量和超出总数的写入明细', ()=>{
   const {rows,quality}=read(
     '  ', 'null', '{}', '{"type":"user"}', '{"type":"assistant","message":{}}',

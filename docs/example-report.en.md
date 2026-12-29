@@ -31,6 +31,7 @@ Scope: 2 project group(s), 2 known model(s). Both main and subagent calls includ
 ## Like-for-like comparison
 Matched calls · A 432 / 432, B 528 / 528.
 Writes per call · A 5,801, B 14,211 tokens using A's matched call mix.
+Raw mean up 147.5% · Mean with A's mix up 145.0%.
 Only shared project, model and role combinations with known identifiers are included. Tasks may still differ.
 
 ## B · Largest flagged writes (up to 10)
@@ -62,8 +63,9 @@ Only shared project, model and role combinations with known identifiers are incl
 ## Checks
 Files 1, duplicate rows merged 59, conflicting snapshots 0, missing message and request IDs 0, invalid 0, ignored 0 (entire import).
 Missing write count (excluded): 0. Missing read or uncached input (kept, ineligible for flags): 0. Counts cover the entire import. A dash indicates unavailable data.
-Deduplicated by message ID, then request ID, UUID or file line. A large write is ≥20,000 tokens and ≥50% of total input. Pair = consecutive large writes within 60s. Idle = gap ≥300s. First = first observed. Switch = model changed. Burst = other large write.
-Gap = prior call missing a write count. Unknown = missing model information. Prior calls are from the same observed session across the full import. The 5m and 1h columns include only explicitly logged durations.
+Copies linked by session, request and row IDs: 0. Unresolved calls excluded: 0. Ambiguous copies excluded: 0.
+Deduplication prefers message IDs. A large write is ≥20,000 tokens and ≥50% of total input. Pair = consecutive large writes within 60s. Idle = gap ≥300s. First = first observed. Switch = model changed. Burst = other large write.
+Outside = prior call outside the selected data. Its write count, interval and dependent classification are withheld. Gap = preceding write unavailable. Unknown = missing model information. The 5m and 1h columns include only explicitly logged durations.
 
 Can you check the request mix and cache behavior against a matched run? These observations do not prove a cache miss, a client regression or a billing error.
 Repeat a similar task with the same project and model. Token counts cannot establish subscription usage or charges.
