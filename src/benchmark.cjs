@@ -51,8 +51,13 @@ async function run(browser,html,file) {
       click('#next');
       const pages=repeat(15,()=>click('#next'));
       const swaps=repeat(5,()=>click('#swap'));
+      const reopen=repeat(5,()=>{
+        click('[data-tab=marked]');
+        return click('[data-tab=all]');
+      });
       const median=ns=>+ns.sort((a,b)=>a-b)[Math.floor(ns.length/2)].toFixed(1);
-      return {importMs:Math.round(window.readyTime),firstSortMs:+first.toFixed(1),pageMs:median(pages),swapMs:median(swaps)};
+      return {importMs:Math.round(window.readyTime),firstSortMs:+first.toFixed(1),pageMs:median(pages),
+        swapMs:median(swaps),reopenMs:median(reopen)};
     });
   } finally {await page.close()}
 }

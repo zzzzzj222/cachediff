@@ -1,10 +1,10 @@
 {
   "name": "cachediff-offline",
-  "version": "0.2.0",
+  "version": "0.3.0",
   "private": true,
   "scripts": {
     "build": "node src/build.cjs",
-    "test": "node src/build.cjs --check && node --test src/engine.test.cjs",
+    "test": "node src/build.cjs --check && node --test src/engine.test.cjs src/snapshot.test.cjs",
     "test:browser": "node --test src/browser.test.cjs",
     "benchmark": "node src/benchmark.cjs"
   },

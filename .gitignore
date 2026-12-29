@@ -8,6 +8,8 @@
 .env.*
 cachediff-report*.md
 cachediff-demo*.md
+cachediff-baseline*.json
+cachediff-demo-baseline*.json
 
 # Test output and dependencies
 node_modules/

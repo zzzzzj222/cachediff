@@ -17,6 +17,7 @@ const CacheEngine = (() => {
   }
   function reader(){
     const unique = new Map(), projects = new Map(), sessions = new Map();
+    let sampleType;
     const quality = {files:0, lines:0, ignored:0, bad:0, duplicates:0, missingID:0, conflict:0,
       missingWrite:0, incompleteInput:0};
     const index = (map,key) => {
@@ -38,7 +39,6 @@ const CacheEngine = (() => {
         (u.cache_creation_input_tokens!=null || u.cache_read_input_tokens!=null || hasParts)));
       if ((o?.type !== 'assistant' && !stripped) || (msg?.role!=null && msg.role!=='assistant') ||
           msg?.model === '<synthetic>' || !u) {quality.ignored++;return}
-      if(o.cacheDiffSample===true)quality.sample=true;
       const time = Date.parse(str(o.timestamp));
       const short = creation?.ephemeral_5m_input_tokens ?? 0;
       const long = creation?.ephemeral_1h_input_tokens ?? 0;
@@ -49,6 +49,12 @@ const CacheEngine = (() => {
       if (!Number.isFinite(time) || time<earliest || time>=latest ||
           ![input,output,read,write,short,long].every(x=>x===null||(Number.isSafeInteger(x)&&x>=0&&x<1e10))
           || short+long>write || input+output+read+write===0) {quality.bad++;return}
+      if(write!==null){
+        const sample=o.cacheDiffSample===true;
+        sampleType??=sample;
+        if(sampleType!==sample)quality.mixed=true;
+        if(sample)quality.sample=true;
+      }
       const sub = !!(o.isSidechain===true || str(o.agentId) || /(^|[\\/])subagents[\\/]|(^|[\\/])agent-[^\\/]+\.jsonl$/i.test(name));
       const id = str(msg.id), request=str(o.requestId);
       if (!id&&!request) quality.missingID++;
@@ -56,7 +62,7 @@ const CacheEngine = (() => {
       // Numeric fallback IDs cannot collide with a literal session or agent string.
       const session = index(sessions,JSON.stringify([str(o.sessionId)||file, sub ? str(o.agentId)||file : null]));
       const project = index(projects,str(o.cwd));
-      const rec = {time,project,session,sub,file,no,version:str(o.version)||'未知版本',model:str(msg.model),
+      const rec = {time,project,session,sub,file,no,version:str(o.version),model:str(msg.model),
         input,output,read,write,short,long};
       const prev = unique.get(key);
       if(prev){
@@ -152,11 +158,17 @@ const CacheEngine = (() => {
   }
   function annotate(rows) {
     const prior = new Map();
-    let today, monday;
+    let today, monday, first, next;
     for(const r of rows){
-      r.day=day(r.time);
-      if(r.day!==today){today=r.day;monday=week(today)}
-      r.week=monday;
+      // Rows normally arrive in time order. Use the next local midnight,
+      // since a day that crosses a clock change can be 23 or 25 hours long.
+      if(!(r.time>=first&&r.time<next)){
+        first=r.time;
+        today=day(first);
+        monday=week(today);
+        next=new Date(first).setHours(24,0,0,0);
+      }
+      r.day=today;r.week=monday;
       r.prev=r.afterMissing?undefined:prior.get(r.session);
       r.gap=r.prev?Math.round((r.time-r.prev.time)/1000):null;
       r.large=r.read!==null && r.input!==null && r.write>=20000 && r.write>=r.input+r.read;
@@ -184,6 +196,7 @@ const CacheEngine = (() => {
       if (r.large) s.flags++;
     }
     s.sessions=sessions.size;
+    s.topWrite=highest;
     s.topShare=s.write?highest/s.write:null;
     s.avg=s.n?s.write/s.n:null;
     s.fraction=s.read!==null&&s.input!==null&&s.read+s.input+s.write?s.read/(s.read+s.input+s.write):null;

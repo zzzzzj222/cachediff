@@ -2,10 +2,6 @@
 // The table owns its filters. None of them change the comparison or report.
 const ledger=(()=>{
   const size=8;
-  const columns={
-    calls:{write:'写入',read:'读取',time:'时间'},
-    sessions:{write:'写入',n:'次数',flags:'大额',peak:'峰值',time:'时间'}
-  };
   const defaults=()=>({sort:'write',order:-1,page:0});
   let tab, calls, ranking, session, activeRows, cache;
   const state=()=>tab==='sessions'?ranking:calls;
@@ -21,7 +17,8 @@ const ledger=(()=>{
     cache=new WeakMap();
   }
   function compare(){
-    if(!stats[sideEl.value].n)sideEl.value=stats.B.n?'B':'A';
+    if(savedBaseline)sideEl.value='B';
+    else if(!stats[sideEl.value].n)sideEl.value=stats.B.n?'B':'A';
     if(session)calls=defaults();
     session=null;
     ranking.page=calls.page=0;
@@ -81,9 +78,12 @@ const ledger=(()=>{
     }
     if(tab==='sessions')scope.sessions??=E.sessionStats(scope.all);
     const {sort,order}=state();
-    const key=tab+':'+sort+':'+order;
-    if(source.key!==key){
-      const view=source[tab].slice();
+    // A timeline visit or tab switch should not re-sort the previous tab.
+    // Keep only its last order, dropping the views when this scope is released.
+    const orders=source.orders??={};
+    let view=orders[tab]?.view;
+    if(!view||orders[tab].sort!==sort||orders[tab].order!==order){
+      view=source[tab].slice();
       if(sort==='time'&&tab!=='sessions'){
         if(order===-1)view.reverse();
       }else if(sort==='write')view.sort((a,b)=>(a.write-b.write)*order||b.time-a.time);
@@ -92,9 +92,9 @@ const ledger=(()=>{
         return (a.read-b.read)*order||b.time-a.time;
       });
       else view.sort((a,b)=>(a[sort]-b[sort])*order||b.time-a.time);
-      source.view=view;source.key=key;
+      orders[tab]={view,sort,order};
     }
-    return {view:source.view,counts:{marked:source.marked.length,all:source.all.length,sessions:scope.count}};
+    return {view,counts:{marked:source.marked.length,all:source.all.length,sessions:scope.count}};
   }
   function head(k,label){
     const {sort,order}=state();
@@ -102,9 +102,10 @@ const ledger=(()=>{
     return `<th aria-sort="${direction}"><button data-sort="${k}">${label}${sort===k?icon(order<0?'down':'up'):''}</button></th>`;
   }
   function callLine(r,i){
-    const title=r.read===null||r.input===null?'输入信息不全':kinds[r.kind][0];
+    const title=r.read===null||r.input===null?L('输入信息不全','Partial inputs'):kinds[r.kind][0];
+    const name=`${title} · ${sessionName(r)} · ${time(r)} · ${L('写入','Writes')} ${fmt(r.write)}`;
     return `<tr data-index="${i}">
-      <td><button class="link ${r.kind}" data-row="${i}" aria-label="${title} · ${sessionName(r)} · ${time(r)} · 写入 ${fmt(r.write)}" ${r===session?.anchor?'aria-current="true"':''}>${icon(kinds[r.kind][1])}${title}</button></td>
+      <td><button class="link ${r.kind}" data-row="${i}" aria-label="${name}" ${r===session?.anchor?'aria-current="true"':''}>${icon(kinds[r.kind][1])}${title}</button></td>
       <td class="timing">${time(r)}</td>
       <td class="agent"><span>${icon(r.sub?'sub':'core')}${typeName(r)} <small>#${String(r.session).padStart(2,'0')}</small></span></td>
       <td class="model">${esc(displayModel(r.model))}</td>
@@ -114,15 +115,26 @@ const ledger=(()=>{
   }
   function sessionLine(r,i){
     const last=time({day:E.day(r.time),time:r.time});
+    const title=L(`查看${sessionName(r)}的调用`,`Show calls for ${sessionName(r)}`);
     return `<tr data-index="${i}">
-      <td><button class="link" data-session="${i}" aria-label="查看${sessionName(r)}的调用">${icon(r.sub?'sub':'core')}${sessionName(r)}</button></td>
+      <td><button class="link" data-session="${i}" aria-label="${title}">${icon(r.sub?'sub':'core')}${sessionName(r)}</button></td>
       <td class="timing">${last}</td>
-      <td class="callCount">${fmt(r.n)} 次<span class="narrowMeta"> · 占 ${pct(r.share)}</span></td>
+      <td class="callCount">${callCount(r.n)}<span class="narrowMeta">${L(' · 占 ',' · ')}${pct(r.share)}</span></td>
       <td>${fmt(r.flags)}</td>
       <td>${fmt(r.peak)}</td>
       <td class="number"><span>${fmt(r.write)}</span></td>
       <td><span class="share"><i><b style="width:${(r.share??0)*100}%"></b></i>${pct(r.share)}</span></td>
       <td>${icon('right')}</td></tr>`;
+  }
+  function compactOptions(type){
+    const columns=type==='sessions'?
+      {write:L('写入','Writes'),n:L('次数','Calls'),flags:L('大额','Large'),peak:L('峰值','Peak'),time:L('时间','Time')}:
+      {write:L('写入','Writes'),read:L('读取','Reads'),time:L('时间','Time')};
+    return Object.entries(columns).flatMap(([k,label])=>{
+      const latest=k==='time';
+      return [[k+'-1',L(label+'降序',latest?'Newest':label+' · High first')],
+        [k+'1',L(label+'升序',latest?'Oldest':label+' · Low first')]];
+    });
   }
   function table(anchor){
     const isRank=tab==='sessions', {view,counts}=viewFor(sets[sideEl.value],roleEl.value);
@@ -138,22 +150,29 @@ const ledger=(()=>{
     const type=isRank?'sessions':'calls',compact=$('compactSort');
     if(compact.dataset.type!==type){
       compact.dataset.type=type;
-      const opts=Object.entries(columns[type]).flatMap(([k,label])=>
-        [[k+'-1',label+'降序'],[k+'1',label+'升序']]);
-      setOptions(compact,opts);
+      setOptions(compact,compactOptions(type));
     }
     compact.value=sort+order;compact.disabled=!n;
     $('sessionScope').hidden=!session;
-    $('sessionScope').innerHTML=session?`<span><strong>${sessionName(session)}</strong> · 仅看 ${sideEl.value} 组</span><button class="plain" id="backSessions">${icon('left')}会话排行</button>`:'';
+    $('sessionScope').innerHTML=session?`<span><strong>${sessionName(session)}</strong> · ${groupName(sideEl.value)}</span><button class="plain" id="backSessions">${icon('left')}${L('会话排行','Sessions')}</button>`:'';
+    const role=`<th>${L('角色 / 会话','Role / session')}</th>`, writes=head('write',L('写入 tokens','Writes'));
     const headers=isRank?
-      `<th>角色 / 会话</th>${head('time','最后调用')}${head('n','调用次数')}${head('flags','大额写入')}${head('peak','单次峰值')}${head('write','写入 tokens')}<th>写入占比</th>`:
-      `<th>调用特征</th>${head('time','本地时间')}<th>角色 / 会话</th><th>模型</th><th>距上次调用</th>${head('write','写入 tokens')}${head('read','读取 tokens')}`;
-    $('records').innerHTML=n?`<table class="records ${type}" data-order-by="${sort}"><thead><tr>${headers}<th><span class="sr">查看详情</span></th></tr></thead><tbody>${activeRows.map(isRank?sessionLine:callLine).join('')}</tbody></table>`:
-      `<div class="empty">${counts.all?'没有达到阈值的大额写入。<button id="toAll" class="plain">查看全部调用</button>':'此筛选范围内没有调用，请试试其他角色或组别。'}</div>`;
-    $('pager').innerHTML=`<span role="status">${n?`${page*size+1}–${page*size+activeRows.length} / ${fmt(n)} ${isRank?'个会话':'条'}`:'0 条'}</span>
-      ${tab==='marked'?'<button id="rules" class="plain">大额写入规则</button>':''}
-      ${isRank?'<small>占比按所选组别和角色计算</small>':''}
-      ${n>size?`<button id="prev" aria-label="上一页" ${!page?'disabled':''}>${icon('left')}</button><button id="next" aria-label="下一页" ${(page+1)*size>=n?'disabled':''}>${icon('right')}</button>`:''}`;
+      `${role}${head('time',L('最后调用','Last call'))}${head('n',L('调用次数','Calls'))}${head('flags',L('大额写入','Large writes'))}${head('peak',L('单次峰值','Peak'))}${writes}<th>${L('写入占比','Share')}</th>`:
+      `<th>${L('调用特征','Pattern')}</th>${head('time',L('本地时间','Local time'))}${role}<th>${L('模型','Model')}</th><th>${L('距上次调用','Time since last')}</th>${writes}${head('read',L('读取 tokens','Reads'))}`;
+    const empty=counts.all?L('没有达到阈值的大额写入。','No calls reached the large-write threshold. ')+
+      `<button id="toAll" class="plain">${L('查看全部调用','View all calls')}</button>`:
+      L('此筛选范围内没有调用，请试试其他角色或组别。','No calls match this selection. Try another role or group.');
+    $('records').innerHTML=n?`<table class="records ${type}" data-order-by="${sort}"><thead><tr>${headers}<th><span class="sr">${L('查看详情','Details')}</span></th></tr></thead><tbody>${activeRows.map(isRank?sessionLine:callLine).join('')}</tbody></table>`:
+      `<div class="empty">${empty}</div>`;
+    const unit=isRank?L('个会话',n===1?'session':'sessions'):L('条',n===1?'call':'calls');
+    $('pager').innerHTML=`<span role="status">${n?`${page*size+1}–${page*size+activeRows.length} / `:''}${fmt(n)} ${unit}</span>
+      ${tab==='marked'?`<button id="rules" class="plain">${L('大额写入规则','Flag rules')}</button>`:''}
+      ${isRank?`<small>${L('占比按所选组别和角色计算','Share of writes within this group and role')}</small>`:''}
+      ${n>size?`<button id="prev" aria-label="${L('上一页','Previous page')}" ${!page?'disabled':''}>${icon('left')}</button><button id="next" aria-label="${L('下一页','Next page')}" ${(page+1)*size>=n?'disabled':''}>${icon('right')}</button>`:''}`;
+  }
+  function relabel(){
+    delete $('compactSort').dataset.type;
+    table();
   }
   on('tabs',e=>{
     const button=e.target.closest('button');
@@ -190,12 +209,12 @@ const ledger=(()=>{
   });
   on('pager',e=>{
     const id=e.target.closest('button')?.id;
-    if(id==='rules')guide();
+    if(id==='rules')guide('rules');
     if(id==='prev'||id==='next'){
       state().page+=id==='prev'?-1:1;table();
       ($(id).disabled?$(id==='prev'?'next':'prev'):$(id)).focus({preventScroll:true});
       $('tabs').scrollIntoView({block:'nearest'});
     }
   });
-  return {reset,compare,showRole,showSession};
+  return {reset,compare,showRole,showSession,relabel};
 })();

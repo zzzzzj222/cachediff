@@ -1,0 +1,24 @@
+{
+  "format": "cachediff.baseline",
+  "schema": 1,
+  "sample": true,
+  "caution": false,
+  "scope": "version",
+  "cli": "2.1.337",
+  "projects": 2,
+  "models": 2,
+  "totals": {
+    "n": 432,
+    "sessions": 8,
+    "subN": 264,
+    "flags": 6,
+    "write": 2506247,
+    "subWrite": 1564440,
+    "topWrite": 488444,
+    "short": 1564440,
+    "long": 941807,
+    "input": 40672,
+    "read": 60713023,
+    "output": 207021
+  }
+}

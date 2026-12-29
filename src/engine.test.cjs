@@ -407,3 +407,16 @@ test('Worker 传输可逆，保留 32 位以上整数、零、缺失值、来源
     assert.deepEqual(stats(annotate(actual.rows)),stats(annotate(source.rows)));
   }
 });
+
+test('本地午夜缓存跨越夏令时、自然周与跳日时仍与逐条计算一致',()=>{
+  const times=[];
+  for(const start of ['2026-03-07','2026-10-31','2026-04-04','2026-10-03','2011-12-28']){
+    const t=Date.parse(start+'T00:00:00Z');
+    for(let i=0;i<4*24*4;i++)times.push(t+i*15*60000);
+  }
+  const rows=times.map(time=>({time,session:1,read:0,input:1,write:1}));
+  for(const r of annotate(rows)){
+    assert.equal(r.day,day(r.time));
+    assert.equal(r.week,week(day(r.time)));
+  }
+});

@@ -3,9 +3,10 @@
 // CACHEDIFF_HTML and CHROMIUM_PATH can override the HTML and Chromium executable locations.
 const {test, before, after} = require('node:test');
 const assert = require('node:assert/strict');
-const {existsSync} = require('node:fs');
+const {existsSync,readFileSync} = require('node:fs');
 const path = require('node:path');
 const {pathToFileURL} = require('node:url');
+const example=name=>readFileSync(path.join(__dirname,'../docs',name),'utf8').replaceAll('\r\n','\n');
 const playwright = require('playwright');
 const engine = process.env.PW_ENGINE || 'chromium';
 assert(['chromium','webkit','firefox'].includes(engine));
@@ -22,7 +23,7 @@ after(async () => { await browser?.close(); });
 
 async function visit(t, options={}) {
   const context=await browser.newContext({
-    viewport:{width:1280,height:900},timezoneId:'UTC',acceptDownloads:true,offline:true,...options
+    viewport:{width:1280,height:900},locale:'zh-CN',timezoneId:'UTC',acceptDownloads:true,offline:true,...options
   });
   const errors=[], network=[];
   t.after(async () => {
@@ -143,6 +144,7 @@ test('下载合成示例及报告，重新导入示例后统计不变',async t=>
   const demo=await download(page,'[data-act=save]');
   assert.match(demo.name,/demo\.md$/);
   assert.match(demo.buffer.toString(),/SYNTHETIC DEMO/);
+  assert.equal(demo.buffer.toString().replaceAll('\r\n','\n'),example('example-report.md'));
   await q('#close').click();
   await q('#dataInfo').click();
   const sample=await download(page,'[data-act=sample]');
@@ -209,6 +211,12 @@ test('无效输入保留当前结果，单条调用仍可查看，窄屏支持�
   assert.equal(await q('#mode').inputValue(),'half');
   await q('#toAll').click();
   assert.equal(await q('#records tbody tr').count(),1);
+  await q('#swap').click();
+  const one=JSON.parse((await saveBaseline(page)).buffer);
+  assert.equal(one.scope,'all');
+  assert.equal(one.totals.n,1);
+  assert.equal(one.totals.write,12);
+  await q('#swap').click();
   const initial=await q('#decomp').innerText();
   for(const bad of [payload('bad.txt',['{}']),payload('bad.jsonl',['{"type":"user"}','{bad'])]){
     await upload(page,[bad],false);
@@ -437,5 +445,352 @@ test('无 Worker 时也显示单文件的字节进度，取消会中断流并允
   assert.equal(await q('#decomp').innerText(),initial);
   await upload(page,[payload('small.jsonl',[record('a',0,10),record('b',12,25)])]);
   assert.match(await q('#decomp .total').innerText(),/\+15/);
+  await assertClean(page);
+});
+
+async function saveBaseline(page,scope){
+  await page.locator('#baseline').click();
+  if(scope)await page.locator('#snapshotScope').selectOption(scope);
+  const file=await download(page,'#saveSnapshot');
+  await page.locator('#close').click();
+  return {...file,mimeType:'application/json'};
+}
+async function reviewBaseline(page,file,ok=true){
+  await page.locator('#baseline').click();
+  const [picker]=await Promise.all([page.waitForEvent('filechooser'),page.locator('#loadSnapshot').click()]);
+  assert.equal(picker.isMultiple(),false);
+  await picker.setFiles(file);
+  await page.locator(ok?'#confirmBaseline':'#panel [role=alert]').waitFor();
+}
+async function englishOnly(page){
+  const text=await page.evaluate(()=>document.body.innerText.replaceAll('中文',''));
+  assert.doesNotMatch(text,/\p{Script=Han}/u);
+}
+
+test('英文界面、说明、明细和报告无漏译，切换语言保留组别、会话、页码与排序',async t=>{
+  const page=await visit(t,{locale:'en-US'}),q=s=>page.locator(s);
+  assert.equal(await q('html').getAttribute('lang'),'en');
+  assert.equal(await q('#a').getAttribute('aria-label'),'Baseline A');
+  assert.equal(await q('#import').innerText(),'Import logs');
+  assert.equal(await q('#sampleMark').innerText(),'Sample data');
+  await englishOnly(page);
+  for(const button of ['#guide','#method','#formula','#dataInfo','#rules','#import','#baseline','#export']){
+    await q(button).click();
+    await englishOnly(page);
+    if(button==='#export'){
+      const md=await q('#preview').inputValue();
+      assert.equal(md,example('example-report.en.md'));
+      assert.match(md,/Like-for-like comparison/);
+      assert.doesNotMatch(md,/\p{Script=Han}/u);
+      const file=await download(page,'[data-act=save]');
+      assert.equal(file.buffer.toString().replaceAll('\r\n','\n'),md);
+    }
+    await q('#close').click();
+  }
+  const file=await saveBaseline(page,'A');
+  await q('#match').click();
+  await q('[data-tab=sessions]').click();
+  await q('[data-session="0"]').click();
+  await q('#next').click();
+  const state=async()=>page.evaluate(()=>[
+    ...['project','model','mode','a','b','role','side','compactSort'].map(id=>document.getElementById(id).value),
+    document.querySelector('#decomp .total').innerText,
+    ...Array.from(document.querySelectorAll('.records td.number'),e=>e.innerText)
+  ]);
+  const initial=await state();
+  assert.match(await q('#sessionScope').innerText(),/Subagent #17/);
+  await q('[data-row="0"]').click();
+  await englishOnly(page);
+  await q('#close').click();
+  await q('#language').click();
+  assert.equal(await q('html').getAttribute('lang'),'zh-CN');
+  assert.match(await q('#sessionScope').innerText(),/子代理 #17/);
+  assert.match(await q('#pager').innerText(),/9–16/);
+  assert.equal(await q('#match').getAttribute('aria-expanded'),'true');
+  assert.deepEqual(await state(),initial);
+  assert.deepEqual((await saveBaseline(page,'A')).buffer,file.buffer);
+  const stored=await page.evaluate(()=>{try{return Object.entries(localStorage)}catch{return null}});
+  if(stored!==null){
+    assert.deepEqual(stored,[['cachediff.language','zh']]);
+    await page.reload();
+    assert.equal(await q('html').getAttribute('lang'),'zh-CN');
+  }
+  await q('#language').click();
+  await englishOnly(page);
+  await assertClean(page);
+});
+
+test('浏览器禁止本地存储时仍可切换语言、导出和重载，320px 窄屏无横向溢出',async t=>{
+  const page=await visit(t,{locale:'zh-TW',viewport:{width:320,height:740}}),q=s=>page.locator(s);
+  await page.addInitScript(()=>Object.defineProperty(window,'localStorage',{get(){throw new Error('Blocked')}}));
+  await page.reload();
+  assert.equal(await q('html').getAttribute('lang'),'zh-CN');
+  await q('#language').click();
+  assert.equal(await q('html').getAttribute('lang'),'en');
+  const file=await saveBaseline(page,'B');
+  await reviewBaseline(page,file);
+  const fits=()=>page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1&&
+    (!document.querySelector('dialog[open]')||document.getElementById('panelbody').scrollWidth<=document.getElementById('panelbody').clientWidth+1));
+  assert(await fits());
+  await q('#confirmBaseline').click();
+  for(const width of [320,360,390,414,590,768,906,1131,1440]){
+    await page.setViewportSize({width,height:800});
+    assert(await fits(),'width '+width);
+  }
+  await page.reload();
+  assert.equal(await q('html').getAttribute('lang'),'zh-CN');
+  assert(await q('#savedNote').isHidden());
+  await assertClean(page);
+});
+
+test('基线预览确认、B 组范围选择和键盘峰值，汇总与原始对比一致，可恢复原分组',async t=>{
+  const page=await visit(t,{locale:'en-GB'}),q=s=>page.locator(s);
+  const original=await q('#decomp').innerText();
+  const f=await saveBaseline(page,'A');
+  assert.equal(f.name,'cachediff-demo-baseline-2.1.337.json');
+  assert.equal(f.buffer.toString().replaceAll('\r\n','\n'),example('example-baseline.json'));
+  assert.equal(JSON.parse(f.buffer).totals.n,432);
+  await reviewBaseline(page,f);
+  assert.match(await q('#panelbody').innerText(),/Synthetic demo/);
+  assert(await q('#savedNote').isHidden());
+  await q('#confirmBaseline').click();
+  assert(await q('#savedNote').isVisible());
+  assert.equal(await q('#currentRange').inputValue(),'0');
+  assert.match(await q('#notice').innerText(),/multiple versions/);
+  assert(await q('#match').isHidden());
+  assert(await q('#side').isDisabled());
+  assert.equal(await q('#side').inputValue(),'B');
+  assert.equal(await q('#graph .savedLine').count(),1);
+  await q('#currentRange').selectOption({label:'2.1.346'});
+  assert.equal(await q('#decomp').innerText(),original);
+  assert(await q('#notice').isHidden());
+  assert.match(await q('#savedSummary').innerText(),/432 calls/);
+  assert.equal(await q('[data-tab=all] span').textContent(),'528');
+  await q('.hit').press('Home');
+  await q('.hit').press('ArrowUp');
+  assert.match(await q('#tip').innerText(),/Saved mean/);
+  await q('.hit').press('Enter');
+  assert.match(await q('#dialogTitle').innerText(),/Group B/);
+  await page.keyboard.press('Escape');
+  await q('#export').click();
+  const md=await q('#preview').inputValue();
+  assert.match(md,/A = saved baseline \(version, CLI 2\.1\.337\) · B = CLI 2\.1\.346/);
+  assert.match(md,/Net writes \+5,076,287 tokens/);
+  assert.match(md,/## B · Largest flagged writes/);
+  assert.doesNotMatch(md,/## A · Largest|Like-for-like comparison|Matched calls|\p{Script=Han}/u);
+  await q('#close').click();
+  await q('#language').click();
+  assert.match(await q('#savedSummary').innerText(),/432 次/);
+  assert.equal(await q('#currentRange option:checked').innerText(),'2.1.346');
+  await q('#savedA').click();
+  assert.match(await q('#panelbody').innerText(),/2\.1\.337/);
+  await q('#close').click();
+  await q('#language').click();
+  await q('#exitBaseline').click();
+  assert(await q('#match').isVisible());
+  assert(await q('#side').isEnabled());
+  assert.equal(await q('#currentRange option').count(),0);
+  assert.equal(await q('#decomp').innerText(),original);
+  await assertClean(page);
+});
+
+test('真实日志生成快照不带标识，重开后先选基线再选日志，中途取消或失败保留原结果',async t=>{
+  const page=await visit(t,{locale:'en-US'}),q=s=>page.locator(s);
+  const partial=JSON.parse(record('lost',0,40000,'secret-version'+injection,true));
+  delete partial.message.usage.cache_read_input_tokens;
+  await upload(page,[payload('secret-file.jsonl',[JSON.stringify(partial)])]);
+  const snapshot=await saveBaseline(page);
+  assert.equal(snapshot.name,'cachediff-baseline.json');
+  assert.doesNotMatch(snapshot.buffer.toString(),/secret-|\/private|__probe|2026-11|06:07|<svg|\.jsonl/i);
+  const saved=JSON.parse(snapshot.buffer);
+  assert.equal(saved.totals.read,null);
+  assert.equal(saved.totals.flags,0);
+  assert.equal(saved.caution,true);
+  assert.equal(saved.scope,'all');
+  assert.equal(saved.cli,null);
+  assert.equal(saved.sample,false);
+  await page.reload();
+  const original=await q('#decomp').innerText();
+  const begin=async()=>{
+    await reviewBaseline(page,snapshot);
+    assert.match(await q('#panelbody').innerText(),/missing or conflicting/);
+    assert.equal(await q('#confirmBaseline').innerText(),'Choose new logs');
+    await q('#confirmBaseline').click();
+    assert(await q('.pending').isVisible());
+  };
+  await begin();
+  await q('#close').click();
+  await q('#import').click();
+  assert.equal(await q('.pending').count(),0);
+  await q('#close').click();
+  assert.equal(await q('#decomp').innerText(),original);
+  await begin();
+  await q('#files').setInputFiles([payload('invalid.jsonl',['{not json'])]);
+  await q('#panel [role=alert]').waitFor();
+  assert(await q('.pending').isVisible());
+  assert.equal(await q('#decomp').innerText(),original);
+  await q('#files').setInputFiles([payload('new.ndjson',[record('new',20,60000,'2.2.2')])]);
+  await q('#panel').waitFor({state:'hidden'});
+  assert(await q('#savedNote').isVisible());
+  assert.match(await q('#notice').innerText(),/baseline source/);
+  assert.match(await q('#decomp .total').innerText(),/\+20,000/);
+  assert.equal(await q('#currentRange option').count(),1);
+  assert(await q('#currentRange').isDisabled());
+  assert(await q('#sampleMark').isHidden());
+  await q('#export').click();
+  const report=await q('#preview').inputValue();
+  assert.match(report,/A = saved baseline \(all\) · B = all filtered calls \(CLI 2\.2\.2\)/);
+  assert.match(report,/Cache read \| — \| 12/);
+  assert.doesNotMatch(report,/secret-|2026-11|06:07|\.jsonl|\.ndjson|__probe|SYNTHETIC/);
+  await q('#close').click();
+  await upload(page,[payload('later.jsonl',[record('later',0,12000,'2.3.0')])]);
+  assert.match(await q('#decomp .total').innerText(),/−28,000/);
+  await q('#reset').click();
+  assert(await q('#savedNote').isHidden());
+  assert.equal(await q('#decomp').innerText(),original);
+  assert.equal(await page.locator('body').evaluate(el=>el.innerHTML.includes('secret-')),false);
+  await assertClean(page);
+});
+
+test('错误版本、额外字段、超大文件和示例混用均被拒绝，导入失败不破坏原有基线',async t=>{
+  const page=await visit(t),q=s=>page.locator(s);
+  const demo=await saveBaseline(page,'B');
+  const sample=JSON.parse(demo.buffer);
+  await q('#dataInfo').click();
+  const demoLog={...await download(page,'[data-act=sample]'),mimeType:'application/x-ndjson'};
+  await q('#close').click();
+  const live=payload('live.jsonl',[record('a',0,100),record('b',5,400)]);
+  await upload(page,[demoLog,live],false);
+  assert.match(await q('#panel [role=alert]').innerText(),/分开导入/);
+  await q('#close').click();
+  await reviewBaseline(page,demo);
+  await q('#confirmBaseline').click();
+  await upload(page,[live]);
+  assert(await q('#savedNote').isHidden());
+  const real=await saveBaseline(page);
+  assert.equal(JSON.parse(real.buffer).totals.write,500);
+  await reviewBaseline(page,real);
+  await q('#confirmBaseline').click();
+  const original=await q('#decomp').innerText();
+  const cases=[
+    [demo.buffer,/示例快照/],
+    [Buffer.alloc(16385),/16 KiB/],
+    [JSON.stringify({...sample,schema:99}),/版本/],
+    [JSON.stringify({...sample,extra:injection}),/有效/],
+    [JSON.stringify({...sample,totals:{...sample.totals,write:-10}}),/有效/],
+    [JSON.stringify({...sample,cli:injection}),/有效/],
+    ['[]',/有效/],['{',/有效/]
+  ];
+  for(const [text,reason] of cases){
+    await reviewBaseline(page,{...demo,buffer:Buffer.from(text)},false);
+    assert.match(await q('#panel [role=alert]').innerText(),reason);
+    assert.equal(await q('#confirmBaseline').count(),0);
+    await q('#close').click();
+    assert(await q('#savedNote').isVisible());
+    assert.equal(await q('#decomp').innerText(),original);
+  }
+  await upload(page,[demoLog],false);
+  assert.match(await q('#panel [role=alert]').innerText(),/不能混合/);
+  await q('#close').click();
+  assert.equal(await q('#decomp').innerText(),original);
+  await assertClean(page);
+});
+
+test('拖放基线、按周切换、筛选到空集再恢复，退出后没有残留范围',async t=>{
+  const page=await visit(t,{locale:'en-US'}),q=s=>page.locator(s);
+  const demo=await saveBaseline(page,'A');
+  await q('#baseline').click();
+  await q('#snapshotLoad').evaluate((el,text)=>{
+    const dataTransfer=new DataTransfer();
+    dataTransfer.items.add(new File([text],'baseline.json',{type:'application/json'}));
+    el.dispatchEvent(new DragEvent('drop',{dataTransfer,bubbles:true,cancelable:true}));
+  },demo.buffer.toString());
+  await q('#confirmBaseline').click();
+  const week=await q('#currentRange optgroup[label=Week] option').last().textContent();
+  assert.match(week,/^Week · \d{4}-\d{2}-\d{2}$/);
+  await q('#currentRange').selectOption({label:week});
+  await q('#export').click();
+  const report=await q('#preview').inputValue();
+  assert.match(report,/local week/);
+  assert(!report.includes(week.slice(-10)));
+  await q('#close').click();
+  await q('#currentRange').selectOption({label:'2.1.346'});
+  await q('#project').selectOption({index:1});
+  assert.match(await q('#notice').innerText(),/counts differ/);
+  await q('#model').selectOption({index:2});
+  assert(await q('#export').isDisabled());
+  assert.match(await q('#graph').innerText(),/No calls to plot/);
+  await q('#baseline').click();
+  assert.equal(await q('#saveSnapshot').count(),0);
+  await q('#close').click();
+  await q('#model').selectOption('');
+  assert.equal(await q('#currentRange option:checked').textContent(),'2.1.346');
+  await q('#project').selectOption('');
+  assert.match(await q('#decomp .total').innerText(),/\+5,076,287/);
+  await q('#savedA').click();
+  await q('#confirmBaseline').click();
+  assert.equal(await q('#currentRange option').count(),0);
+  assert(await q('#regularGroups').isVisible());
+  await assertClean(page);
+});
+
+test('切换明细分类后恢复已排序的记录，更改角色、组别或导入会更新范围',async t=>{
+  const page=await visit(t,{locale:'en-US'}),q=s=>page.locator(s);
+  const view=()=>q('.records td.number').allInnerTexts();
+  const full=async()=>{
+    await q('[data-tab=all]').click();
+    return view();
+  };
+  const all=await full();
+  for(const tab of ['marked','sessions','marked']){
+    await q('[data-tab='+tab+']').click();
+    assert.deepEqual(await full(),all);
+  }
+  await q('[data-sort=read]').click();
+  const byRead=await view();
+  assert.notDeepEqual(byRead,all);
+  await q('[data-tab=marked]').click();
+  assert.deepEqual(await full(),byRead);
+  await q('#role').selectOption('sub');
+  assert.notDeepEqual(await view(),byRead);
+  assert((await q('.agent').allInnerTexts()).every(s=>s.includes('Subagent')));
+  await q('#side').selectOption('A');
+  assert.equal(await q('[data-tab=all] span').textContent(),'264');
+  await q('#side').selectOption('B');
+  await q('#role').selectOption('all');
+  assert.deepEqual(await view(),byRead);
+  await upload(page,[payload('short.jsonl',[record('late',1,32000),record('later',2,55000)])]);
+  assert.deepEqual(await full(),['55,000','12']);
+  await assertClean(page);
+});
+
+test('零写入的历史基线不生成百分比，图表、公式和规则直接打开对应说明',async t=>{
+  const page=await visit(t,{locale:'en-US'}),q=s=>page.locator(s);
+  const source=payload('zero.jsonl',[record('old',1,0),record('new',2,50000,'1.2.4')]);
+  await upload(page,[source]);
+  const zero=await saveBaseline(page,'A');
+  await reviewBaseline(page,zero);
+  await q('#confirmBaseline').click();
+  await q('#currentRange').selectOption({label:'1.2.4'});
+  assert.equal(await q('.avgValue .change').count(),0);
+  assert.match(await q('#decomp .total').innerText(),/\+50,000/);
+  assert.doesNotMatch(await q('main').innerText(),/Infinity|NaN|undefined/);
+  for(const [id,heading,phrase] of [
+    ['method','Writes per call and the chart','saved mean'],
+    ['formula','Understand the change','no individual calls to match'],
+    ['rules','Understand large writes','20,000 tokens']
+  ]){
+    await q('#'+id).click();
+    assert.equal(await q('#dialogTitle').textContent(),heading);
+    assert((await q('#panelbody').innerText()).includes(phrase));
+    await q('#fullGuide').click();
+    assert.equal(await q('#dialogTitle').textContent(),'Guide');
+    assert.match(await q('#panelbody').innerText(),/What stays on this device/);
+    await q('#close').click();
+  }
+  await q('#language').click();
+  await q('#method').click();
+  assert.match(await q('#dialogTitle').innerText(),/平均写入/);
+  assert.match(await q('#panelbody').innerText(),/水平虚线/);
   await assertClean(page);
 });
